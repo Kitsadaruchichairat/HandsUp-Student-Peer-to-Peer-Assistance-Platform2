@@ -9,103 +9,207 @@ export default function Register() {
   const [username, setUsername] = useState('')
   const [name, setName] = useState('')
   const [faculty, setFaculty] = useState('')
+  const [loading, setLoading] = useState(false)
 
   const handleRegister = async () => {
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          username,
-          name,
-          faculty,
-          status: 'active',
-          points: 0
+    if (!username || !email || !password || !name || !faculty) {
+      alert('กรุณากรอกข้อมูลให้ครบถ้วน')
+      return
+    }
+
+    setLoading(true)
+
+    try {
+      // 1. สมัคร Auth ก่อน
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            username,
+            full_name: name,
+            faculty,
+          }
+        }
+      })
+      
+      if (error) {
+        alert(error.message)
+        setLoading(false)
+        return
+      }
+
+      // 2. บันทึกลงตาราง users
+      if (data.user) {
+        const { error: insertError } = await supabase
+          .from('users')
+          .insert({
+            auth_id: data.user.id,
+            username: username,
+            email: email,
+            full_name: name,
+            faculty: faculty,
+            points: 0,
+            account_status: 'active'
+          })
+        
+        if (insertError) {
+          alert('เกิดข้อผิดพลาดในการบันทึกข้อมูล: ' + insertError.message)
+          setLoading(false)
+          return
         }
       }
-    })
-    if (error) {
-      alert(error.message)
-    } else {
+
       alert('ลงทะเบียนสำเร็จ กรุณายืนยันอีเมล')
       navigate('/')
+      
+    } catch (err) {
+      alert('เกิดข้อผิดพลาด: ' + err.message)
+    } finally {
+      setLoading(false)
     }
   }
 
   return (
-    <div style={styles.container}>
-      <h2 style={styles.title}>สมัครสมาชิก</h2>
-      <input
-        placeholder="ชื่อผู้ใช้"
-        value={username}
-        onChange={(e) => setUsername(e.target.value)}
-        style={styles.input}
-      />
-      <input
-        type="email"
-        placeholder="อีเมล"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        style={styles.input}
-      />
-      <input
-        type="password"
-        placeholder="รหัสผ่าน"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        style={styles.input}
-      />
-      <input
-        placeholder="ชื่อ-สกุล"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        style={styles.input}
-      />
-      <input
-        placeholder="คณะ"
-        value={faculty}
-        onChange={(e) => setFaculty(e.target.value)}
-        style={styles.input}
-      />
-      <button onClick={handleRegister} style={styles.button}>สมัครสมาชิก</button>
-      <p style={styles.link} onClick={() => navigate('/')}>กลับไปเข้าสู่ระบบ</p>
+    <div style={styles.wrapper}>
+      <div style={styles.container}>
+        <h2 style={styles.title}>สมัครสมาชิก</h2>
+
+        <input
+          placeholder="ชื่อผู้ใช้"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          style={styles.input}
+          disabled={loading}
+        />
+        <input
+          type="email"
+          placeholder="อีเมล"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          style={styles.input}
+          disabled={loading}
+        />
+        <input
+          type="password"
+          placeholder="รหัสผ่าน"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          style={styles.input}
+          disabled={loading}
+        />
+        <input
+          placeholder="ชื่อ-สกุล"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          style={styles.input}
+          disabled={loading}
+        />
+        <select
+          value={faculty}
+          onChange={(e) => setFaculty(e.target.value)}
+          style={styles.input}
+          disabled={loading}
+        >
+          <option value="" disabled>เลือกคณะ</option>
+          <option value="สำนักวิชาวิทยาศาสตร์">สำนักวิชาวิทยาศาสตร์</option>
+          <option value="สำนักวิชาวิศวกรรมศาสตร์">สำนักวิชาวิศวกรรมศาสตร์</option>
+          <option value="สำนักวิชาเทคโนโลยีการเกษตร">สำนักวิชาเทคโนโลยีการเกษตร</option>
+          <option value="สำนักวิชาศาสตร์และศิลป์ดิจิทัล">สำนักวิชาศาสตร์และศิลป์ดิจิทัล</option>
+          <option value="สำนักวิชาแพทยศาสตร์">สำนักวิชาแพทยศาสตร์</option>
+          <option value="สำนักวิชาพยาบาลศาสตร์">สำนักวิชาพยาบาลศาสตร์</option>
+          <option value="สำนักวิชาทันตแพทยศาสตร์">สำนักวิชาทันตแพทยศาสตร์</option>
+          <option value="สำนักวิชาสาธารณสุขศาสตร์">สำนักวิชาสาธารณสุขศาสตร์</option>
+          <option value="สำนักวิชาเทคโนโลยีสังคม">สำนักวิชาเทคโนโลยีสังคม</option>
+        </select>
+
+        <button 
+          onClick={handleRegister} 
+          style={loading ? styles.buttonDisabled : styles.button}
+          disabled={loading}
+        >
+          {loading ? 'กำลังสมัคร...' : 'สมัครสมาชิก'}
+        </button>
+        
+        <p 
+          style={loading ? styles.linkDisabled : styles.link} 
+          onClick={loading ? null : () => navigate('/')}
+        >
+          กลับไปเข้าสู่ระบบ
+        </p>
+      </div>
     </div>
   )
 }
 
 const styles = {
+  wrapper: {
+    backgroundColor: '#e6f0fa',
+    minHeight: '100vh',
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: '20px'
+  },
   container: {
     maxWidth: '400px',
-    margin: '50px auto',
-    padding: '20px',
-    border: '1px solid #e5e7eb',
-    borderRadius: '8px',
-    fontFamily: 'Inter, sans-serif'
+    width: '100%',
+    padding: '40px 30px',
+    borderRadius: '24px',
+    backgroundColor: '#fff',
+    boxShadow: '0 20px 40px rgba(0, 0, 0, 0.1)',
+    textAlign: 'center',
+    fontFamily: 'Inter, sans-serif',
+    position: 'relative'
   },
   title: {
-    textAlign: 'center',
+    color: '#0077c2',
     marginBottom: '20px',
-    color: '#3B82F6'
+    fontSize: '20px'
   },
   input: {
     width: '100%',
-    padding: '10px',
+    padding: '12px',
     marginBottom: '15px',
-    border: '1px solid #d1d5db',
-    borderRadius: '5px'
+    border: '1px solid #cbd5e1',
+    borderRadius: '12px',
+    backgroundColor: '#f9fafb',
+    boxSizing: 'border-box'
   },
   button: {
     width: '100%',
-    backgroundColor: '#10B981',
+    backgroundColor: '#0077c2',
     color: '#fff',
-    padding: '10px',
-    borderRadius: '5px',
+    padding: '12px',
+    borderRadius: '12px',
     border: 'none',
+    fontWeight: 'bold',
+    fontSize: '16px',
+    cursor: 'pointer'
+  },
+  buttonDisabled: {
+    width: '100%',
+    backgroundColor: '#9ca3af',
+    color: '#fff',
+    padding: '12px',
+    borderRadius: '12px',
+    border: 'none',
+    fontWeight: 'bold',
+    fontSize: '16px',
+    cursor: 'not-allowed'
   },
   link: {
     marginTop: '15px',
     textAlign: 'center',
-    color: '#3B82F6',
+    color: '#0077c2',
     cursor: 'pointer',
+    fontSize: '14px'
   },
+  linkDisabled: {
+    marginTop: '15px',
+    textAlign: 'center',
+    color: '#9ca3af',
+    cursor: 'not-allowed',
+    fontSize: '14px'
+  }
 }

@@ -1,13 +1,16 @@
 import React from 'react'
+import { Link } from 'react-router-dom'
+import logo from '../asset/logoweb.png'
 
 export default function Navbar({ onLogout }) {
   return (
     <div style={styles.navbar}>
-      <div style={styles.logo}>HandsUp</div>
+      <img src={logo} alt="logo" style={styles.logo} />
       <div style={styles.menu}>
-        <button style={styles.menuItem}>กระดานภารกิจ</button>
-        <button style={styles.menuItem}>แต้ม & รางวัล</button>
-        <button style={styles.menuItem}>โปรไฟล์</button>
+        <Link to="/home" style={styles.menuItem}>กระดานภารกิจ</Link>
+        <Link to="/post-task" style={styles.menuItem}>โพสต์ภารกิจ</Link>
+        <Link to="/rewards" style={styles.menuItem}>แต้ม & รางวัล</Link>
+        <Link to="/profile" style={styles.menuItem}>โปรไฟล์</Link>
       </div>
       <div style={styles.right}>
         <input type="text" placeholder="ค้นหา..." style={styles.search} />
@@ -23,14 +26,13 @@ const styles = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#0076bf',
     padding: '10px 20px',
     color: '#fff',
     fontFamily: 'Inter, sans-serif',
   },
   logo: {
-    fontWeight: 'bold',
-    fontSize: '20px',
+    height: '40px',
   },
   menu: {
     display: 'flex',
@@ -40,7 +42,9 @@ const styles = {
     background: 'transparent',
     border: 'none',
     color: '#fff',
+    fontSize: '16px',
     cursor: 'pointer',
+    textDecoration: 'none',
   },
   right: {
     display: 'flex',
@@ -48,9 +52,10 @@ const styles = {
     alignItems: 'center',
   },
   search: {
-    padding: '5px 10px',
+    padding: '6px 10px',
     borderRadius: '5px',
     border: 'none',
+    fontSize: '14px',
   },
   bell: {
     background: 'transparent',
@@ -63,8 +68,9 @@ const styles = {
     background: '#EF4444',
     border: 'none',
     color: '#fff',
-    padding: '5px 10px',
+    padding: '6px 12px',
     borderRadius: '5px',
+    fontSize: '14px',
     cursor: 'pointer',
   },
 }

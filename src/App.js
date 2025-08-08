@@ -3,6 +3,9 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import Login from './pages/Login'
 import Register from './pages/Register'
 import Home from './pages/Home'
+import Rewards from './pages/Rewards'
+import Profile from './pages/Profile'
+import PostTask from './pages/PostTask'
 
 export default function App() {
   return (
@@ -11,6 +14,9 @@ export default function App() {
         <Route path="/" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/home" element={<Home />} />
+        <Route path="/rewards" element={<Rewards />} />
+        <Route path="/profile" element={<Profile />} />
+        <Route path="/post-task" element={<PostTask />} />
       </Routes>
     </BrowserRouter>
   )

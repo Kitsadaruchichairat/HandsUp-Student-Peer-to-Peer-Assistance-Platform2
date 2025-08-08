@@ -9,8 +9,8 @@ export default function Home() {
         window.location.href = '/'
       }} />
       <div style={styles.container}>
-        <h1>Welcome to HandsUp</h1>
-        <p>หน้านี้จะเป็น Dashboard หลังจาก login สำเร็จ</p>
+        <h1 style={styles.title}>Welcome to HandsUp</h1>
+        <p style={styles.subtitle}>หน้านี้จะเป็น Dashboard หลังจาก login สำเร็จ</p>
       </div>
     </>
   )
@@ -18,7 +18,17 @@ export default function Home() {
 
 const styles = {
   container: {
-    padding: '20px',
+    padding: '40px 20px',
+    textAlign: 'center',
     fontFamily: 'Inter, sans-serif',
+  },
+  title: {
+    fontSize: '28px',
+    marginBottom: '10px',
+    color: '#0076bf',
+  },
+  subtitle: {
+    fontSize: '18px',
+    color: '#374151',
   },
 }
