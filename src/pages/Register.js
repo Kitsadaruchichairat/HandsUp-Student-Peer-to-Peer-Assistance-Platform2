@@ -7,12 +7,13 @@ export default function Register() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [username, setUsername] = useState('')
-  const [name, setName] = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [faculty, setFaculty] = useState('')
   const [loading, setLoading] = useState(false)
 
   const handleRegister = async () => {
-    if (!username || !email || !password || !name || !faculty) {
+    if (!username || !email || !password || !firstName || !lastName || !faculty) {
       alert('กรุณากรอกข้อมูลให้ครบถ้วน')
       return
     }
@@ -27,7 +28,8 @@ export default function Register() {
         options: {
           data: {
             username,
-            full_name: name,
+            first_name: firstName,
+            last_name: lastName,
             faculty,
           }
         }
@@ -47,7 +49,8 @@ export default function Register() {
             auth_id: data.user.id,
             username: username,
             email: email,
-            full_name: name,
+            first_name: firstName,
+            last_name: lastName,
             faculty: faculty,
             points: 0,
             account_status: 'active'
@@ -98,13 +101,23 @@ export default function Register() {
           style={styles.input}
           disabled={loading}
         />
+
         <input
-          placeholder="ชื่อ-สกุล"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
+          placeholder="ชื่อ"
+          value={firstName}
+          onChange={(e) => setFirstName(e.target.value)}
           style={styles.input}
           disabled={loading}
         />
+
+        <input
+          placeholder="นามสกุล"
+          value={lastName}
+          onChange={(e) => setLastName(e.target.value)}
+          style={styles.input}
+          disabled={loading}
+        />
+
         <select
           value={faculty}
           onChange={(e) => setFaculty(e.target.value)}

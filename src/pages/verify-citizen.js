@@ -18,7 +18,8 @@ export default function VerifyCitizen() {
       return
     }
     setLoading(true)
-    // ดึง user id จาก session (ตัวอย่างใช้ email จาก localStorage หรือ session)
+
+    // ดึง user id จาก session
     const { data, error: userError } = await supabase.auth.getUser()
     const userId = data?.user?.id
     if (userError || !userId) {
@@ -26,16 +27,23 @@ export default function VerifyCitizen() {
       setLoading(false)
       return
     }
-    // อัปเดต thai_id ใน users โดยใช้ auth_id
+
+    // อัปเดต thai_id, is_verified, verified_at ใน users โดยใช้ auth_id
     const { error: dbError } = await supabase
       .from('users')
-      .update({ thai_id: citizenId })
+      .update({
+        thai_id: citizenId,
+        is_verified: true,
+        verified_at: new Date().toISOString(),
+      })
       .eq('auth_id', userId)
+
     if (dbError) {
       setError('เกิดข้อผิดพลาดในการบันทึกข้อมูล')
       setLoading(false)
       return
     }
+
     localStorage.setItem('citizen_verified', 'true')
     alert('ยืนยันตัวตนสำเร็จ!')
     window.location.href = '/home'
@@ -64,7 +72,6 @@ export default function VerifyCitizen() {
 }
 
 const styles = {
-  // ...existing code...
   container: {
     maxWidth: '400px',
     margin: '60px auto',
