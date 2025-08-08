@@ -16,6 +16,7 @@ export default function Login() {
     if (error) {
       alert(error.message)
     } else {
+      localStorage.removeItem('citizen_verified') // เพิ่มบรรทัดนี้
       navigate('/home')
     }
   }
