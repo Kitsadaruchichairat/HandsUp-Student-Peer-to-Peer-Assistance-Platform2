@@ -16,8 +16,25 @@ export default function Login() {
     if (error) {
       alert(error.message)
     } else {
-      localStorage.removeItem('citizen_verified') // เพิ่มบรรทัดนี้
-      navigate('/home')
+      const userId = data.user.id
+      // เช็คสถานะการยืนยันอีเมล
+      const { data: userProfile, error: userError } = await supabase
+        .from('users')
+        .select('verified_at')
+        .eq('auth_id', userId)
+        .single()
+
+      if (userError) {
+        alert('เกิดข้อผิดพลาดในการดึงข้อมูลผู้ใช้')
+        return
+      }
+
+      // หาก `verified_at` มีค่า (หมายถึงยืนยันอีเมลแล้ว)
+      if (userProfile?.verified_at) {
+        navigate('/home')  // ไปหน้า Home หรือหน้าอื่นๆ ที่ต้องการ
+      } else {
+        navigate('/verify')  // ไปหน้าการยืนยันตัวตน
+      }
     }
   }
 
