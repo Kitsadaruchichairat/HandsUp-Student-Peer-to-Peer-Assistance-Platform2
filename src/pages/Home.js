@@ -15,7 +15,7 @@ export default function Home() {
 
   const handleVerify = () => {
     // ไปหน้า/ฟังก์ชันยืนยันตัวตน
-    window.location.href = '/verify-citizen'
+    window.location.href = '/verify'
   }
 
   const handleClose = () => {
