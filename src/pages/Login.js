@@ -7,17 +7,25 @@ export default function Login() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [loading, setLoading] = useState(false)
 
   const handleLogin = async () => {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password
-    })
-    if (error) {
-      alert(error.message)
-    } else {
+    setLoading(true)
+
+    try {
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email,
+        password
+      })
+
+      if (error) {
+        alert(error.message)
+        setLoading(false)
+        return
+      }
+
+      // ดึงข้อมูลผู้ใช้จากฐานข้อมูลเพื่อตรวจสอบการยืนยันตัวตน
       const userId = data.user.id
-      // เช็คสถานะการยืนยันอีเมล
       const { data: userProfile, error: userError } = await supabase
         .from('users')
         .select('verified_at')
@@ -26,15 +34,21 @@ export default function Login() {
 
       if (userError) {
         alert('เกิดข้อผิดพลาดในการดึงข้อมูลผู้ใช้')
+        setLoading(false)
         return
       }
 
-      // หาก `verified_at` มีค่า (หมายถึงยืนยันอีเมลแล้ว)
-      if (userProfile?.verified_at) {
-        navigate('/home')  // ไปหน้า Home หรือหน้าอื่นๆ ที่ต้องการ
+      // ถ้า `verified_at` เป็น null (ยังไม่ได้ยืนยันตัวตน)
+      if (!userProfile?.verified_at) {
+        navigate('/verify-citizen')  // ไปหน้าการยืนยันตัวตน
       } else {
-        navigate('/verify')  // ไปหน้าการยืนยันตัวตน
+        navigate('/home')  // ถ้ายืนยันตัวตนแล้ว, ไปหน้า Home
       }
+
+    } catch (err) {
+      alert('เกิดข้อผิดพลาด: ' + err.message)
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -61,7 +75,9 @@ export default function Login() {
           onChange={(e) => setPassword(e.target.value)}
           style={styles.input}
         />
-        <button onClick={handleLogin} style={styles.button}>Login</button>
+        <button onClick={handleLogin} style={styles.button} disabled={loading}>
+          {loading ? 'กำลังเข้าสู่ระบบ...' : 'Login'}
+        </button>
         <p style={styles.link} onClick={() => navigate('/register')}>Create New Account</p>
       </div>
     </div>
