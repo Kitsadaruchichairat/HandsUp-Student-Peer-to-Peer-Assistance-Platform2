@@ -35,8 +35,15 @@ export default function Home() {
     const isVerified = localStorage.getItem('citizen_verified') === 'true';
     if (!isVerified) setShowPopup(true);
 
+
     // ดึงข้อมูลภารกิจเมื่อคอมโพเนนต์โหลด
     fetchTasks();
+
+  const handleVerify = () => {
+    // ไปหน้า/ฟังก์ชันยืนยันตัวตน
+    window.location.href = '/verify'
+  }
+
 
     // ตั้ง channel สำหรับรับการเปลี่ยนแปลงจากฐานข้อมูล
     const channel = supabase

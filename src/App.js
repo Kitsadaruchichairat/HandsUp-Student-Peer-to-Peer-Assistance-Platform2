@@ -6,7 +6,9 @@ import Home from './pages/Home'
 import Rewards from './pages/Rewards'
 import Profile from './pages/Profile'
 import PostTask from './pages/PostTask'
-import VerifyCitizen from './pages/verify-citizen'
+import VerifyCitizen from './pages/verify'
+import AdminLogin from './pages/AdminLogin'
+import AdminRewards from './pages/AdminRewards'
 export default function App() {
   return (
     <BrowserRouter>
@@ -17,7 +19,9 @@ export default function App() {
         <Route path="/rewards" element={<Rewards />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/post-task" element={<PostTask />} />
-        <Route path="/verify-citizen" element={<VerifyCitizen />} />
+        <Route path="/verify" element={<VerifyCitizen />} />
+        <Route path="/Admin" element={<AdminLogin />} />
+        <Route path="/admin/rewards" element={<AdminRewards />} />
       </Routes>
     </BrowserRouter>
   )
