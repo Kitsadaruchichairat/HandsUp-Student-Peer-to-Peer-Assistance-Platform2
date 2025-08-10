@@ -1,52 +1,92 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react'; 
 import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
+import { useNavigate } from 'react-router-dom'; 
+
+const IMAGE_BUCKET = 'images';   
+const MAX_MB = 5;  // ขนาดไฟล์สูงสุด
 
 export default function PostTask() {
+  const navigate = useNavigate();  // ประกาศ useNavigate ที่นี่
+
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     category: '',
     faculty: '',
-    reward_points: '',
+    reward_points: '', 
     deadline: '',
     urgency: 'ไม่ด่วน',
     creator_id: '',
     posted_by: ''
   });
 
+  const [file, setFile] = useState(null);       // File | null
+  const [preview, setPreview] = useState('');   // objectURL | ''
+  const fileInputRef = useRef(null);
+
+  const pickOne = (list) => {
+    const f = (list && list[0]) || null;
+    if (!f) return;
+    if (f.size > MAX_MB * 1024 * 1024) {
+      showModalMessage(`ขนาดรูปต้องไม่เกิน ${MAX_MB}MB`, 'error');
+      return;
+    }
+    setFile(f);
+    setPreview(URL.createObjectURL(f));
+  };
+
+  const onPick = (e) => pickOne(e.target.files);
+  const onDrop = (e) => { e.preventDefault(); pickOne(e.dataTransfer.files); };
+  const openPicker = () => fileInputRef.current?.click();
+  const removeImage = () => { setFile(null); setPreview(''); };
+
+  const uploadImage = async () => {
+    if (!file) return null;
+    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase();
+    const path = `posttask/${Date.now()}.${ext}`;
+
+    const { error: upErr } = await supabase
+      .storage.from(IMAGE_BUCKET)
+      .upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type });
+
+    if (upErr) throw upErr;
+
+    const { data } = supabase.storage.from(IMAGE_BUCKET).getPublicUrl(path);
+    return data?.publicUrl ?? null;
+  };
+
   const [statusMessage, setStatusMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
-  const [modalType, setModalType] = useState('success'); // 'success' หรือ 'error'
+  const [modalType, setModalType] = useState('success'); 
 
-  // ดึงข้อมูลผู้ใช้ที่ล็อกอินอยู่
-  useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        const { data: { user }, error } = await supabase.auth.getUser();
-        if (error) {
-          console.error('Error fetching user:', error);
-          showModalMessage('ไม่สามารถดึงข้อมูลผู้ใช้ได้', 'error');
-          return;
-        }
-        
-        if (user) {
-          setFormData(prev => ({ 
-            ...prev, 
-            creator_id: user.id,
-            posted_by: user.email || user.id
-          }));
-        } else {
-          showModalMessage('กรุณาเข้าสู่ระบบก่อนสร้างภารกิจ', 'error');
-        }
-      } catch (error) {
-        console.error('Error in fetchUser:', error);
-        showModalMessage('เกิดข้อผิดพลาดในการดึงข้อมูลผู้ใช้', 'error');
+  const fetchUser = async () => {
+    try {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error) {
+        console.error('Error fetching user:', error);
+        showModalMessage('ไม่สามารถดึงข้อมูลผู้ใช้ได้', 'error');
+        return;
       }
-    };
+      if (user) {
+        setFormData(prev => ({
+          ...prev,
+          creator_id: user.id,
+          posted_by: user.email || user.id
+        }));
+      } else {
+        showModalMessage('กรุณาเข้าสู่ระบบก่อนสร้างภารกิจ', 'error');
+      }
+    } catch (err) {
+      console.error('Error in fetchUser:', err);
+      showModalMessage('เกิดข้อผิดพลาดในการดึงข้อมูลผู้ใช้', 'error');
+    }
+  };
+
+  useEffect(() => {
     fetchUser();
-  }, []);
+  }, []); 
 
   const showModalMessage = (message, type = 'success') => {
     setStatusMessage(message);
@@ -54,9 +94,14 @@ export default function PostTask() {
     setShowModal(true);
   };
 
-  const closeModal = () => {
-    setShowModal(false);
+  const closeModal = () => { 
+    setShowModal(false); 
     setStatusMessage('');
+    if (modalType === 'success') {
+      setTimeout(() => {
+        navigate('/home');  
+      }, 1000); 
+    }
   };
 
   const handleChange = (e) => {
@@ -69,115 +114,61 @@ export default function PostTask() {
   };
 
   const validateForm = () => {
-    if (!formData.title.trim()) {
-      showModalMessage('กรุณากรอกหัวข้อภารกิจ', 'error');
-      return false;
-    }
-    if (!formData.description.trim()) {
-      showModalMessage('กรุณากรอกรายละเอียดภารกิจ', 'error');
-      return false;
-    }
-    if (!formData.category) {
-      showModalMessage('กรุณาเลือกประเภทภารกิจ', 'error');
-      return false;
-    }
-    if (!formData.faculty) {
-      showModalMessage('กรุณาเลือกคณะ', 'error');
-      return false;
-    }
-    if (!formData.reward_points || formData.reward_points < 50 || formData.reward_points > 500) {
-      showModalMessage('กรุณากรอกแต้มให้ระหว่าง 50-500', 'error');
-      return false;
-    }
-    if (!formData.deadline) {
-      showModalMessage('กรุณาเลือกวันที่สิ้นสุด', 'error');
-      return false;
-    }
-    if (!formData.creator_id || !formData.posted_by) {
-      showModalMessage('ไม่พบข้อมูลผู้ใช้ กรุณาเข้าสู่ระบบใหม่', 'error');
-      return false;
-    }
-    
-    // ตรวจสอบวันที่สิ้นสุดต้องไม่เป็นอดีต
+    if (!formData.title.trim()) return showModalMessage('กรุณากรอกหัวข้อภารกิจ', 'error'), false;
+    if (!formData.description.trim()) return showModalMessage('กรุณากรอกรายละเอียดภารกิจ', 'error'), false;
+    if (!formData.category) return showModalMessage('กรุณาเลือกประเภทภารกิจ', 'error'), false;
+    if (!formData.faculty) return showModalMessage('กรุณาเลือกคณะ', 'error'), false;
+    if (!formData.reward_points || formData.reward_points < 50 || formData.reward_points > 500)
+      return showModalMessage('กรุณากรอกแต้มให้ระหว่าง 50-500', 'error'), false;
+    if (!formData.deadline) return showModalMessage('กรุณาเลือกวันที่สิ้นสุด', 'error'), false;
+    if (!formData.creator_id || !formData.posted_by)
+      return showModalMessage('ไม่พบข้อมูลผู้ใช้ กรุณาเข้าสู่ระบบใหม่', 'error'), false;
+
     const selectedDate = new Date(formData.deadline);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    
-    if (selectedDate < today) {
-      showModalMessage('วันที่สิ้นสุดต้องไม่เป็นวันในอดีต', 'error');
-      return false;
-    }
-    
+    const today = new Date(); today.setHours(0,0,0,0);
+    if (selectedDate < today)
+      return showModalMessage('วันที่สิ้นสุดต้องไม่เป็นวันในอดีต', 'error'), false;
+
     return true;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-
-    if (!validateForm()) {
-      return;
-    }
+    if (!validateForm()) return;
 
     setLoading(true);
-
     try {
+      const imageUrl = await uploadImage(); 
+
       const taskData = {
         title: formData.title.trim(),
         description: formData.description.trim(),
         category: formData.category,
         faculty: formData.faculty,
-        reward_points: parseInt(formData.reward_points),
+        reward_points: parseInt(formData.reward_points, 10),
         deadline: formData.deadline,
         urgency: formData.urgency,
         creator_id: formData.creator_id,
-        posted_by: formData.posted_by
+        posted_by: formData.posted_by,
+        image_urls: imageUrl ? [imageUrl] : [] 
       };
 
-      console.log('Submitting data:', taskData);
-
       const { data, error } = await supabase
-        .from('tasks')
+        .from('tasks')                  
         .insert([taskData])
         .select();
 
       if (error) {
         console.error('Supabase error:', error);
-        console.error('Full error object:', JSON.stringify(error, null, 2));
-        
-        let errorMessage = 'ไม่สามารถส่งข้อมูลได้';
-        
-        if (error.message) {
-          errorMessage = error.message;
-        } else if (error.details) {
-          errorMessage = error.details;
-        } else if (error.hint) {
-          errorMessage = error.hint;
-        } else if (error.code) {
-          switch (error.code) {
-            case '42501':
-              errorMessage = 'ไม่มีสิทธิ์ในการเพิ่มข้อมูล กรุณาตรวจสอบการตั้งค่า RLS';
-              break;
-            case '23505':
-              errorMessage = 'ข้อมูลซ้ำ';
-              break;
-            case '23502':
-              errorMessage = 'ข้อมูลที่จำเป็นขาดหายไป';
-              break;
-            default:
-              errorMessage = `รหัสข้อผิดพลาด: ${error.code}`;
-          }
-        }
-        
+        const errorMessage = error.message || error.details || error.hint || `รหัสข้อผิดพลาด: ${error.code}`;
         showModalMessage(`เกิดข้อผิดพลาด: ${errorMessage}`, 'error');
         setLoading(false);
         return;
       }
 
-      console.log('Insert successful:', data);
       showModalMessage('สร้างภารกิจสำเร็จแล้ว!', 'success');
-      
-      // รีเซ็ตฟอร์ม
-      setFormData({
+
+      setFormData(prev => ({
         title: '',
         description: '',
         category: '',
@@ -185,20 +176,20 @@ export default function PostTask() {
         reward_points: '',
         deadline: '',
         urgency: 'ไม่ด่วน',
-        creator_id: formData.creator_id,
-        posted_by: formData.posted_by
-      });
+        creator_id: prev.creator_id,
+        posted_by: prev.posted_by
+      }));
+      removeImage();
 
-    } catch (error) {
-      console.error('Unexpected error:', error);
+    } catch (err) {
+      console.error('Unexpected error:', err);
       showModalMessage('เกิดข้อผิดพลาดที่ไม่คาดคิด กรุณาลองใหม่อีกครั้ง', 'error');
     }
-
     setLoading(false);
   };
 
   const handleCancel = () => {
-    setFormData({
+    setFormData(prev => ({
       title: '',
       description: '',
       category: '',
@@ -206,24 +197,23 @@ export default function PostTask() {
       reward_points: '',
       deadline: '',
       urgency: 'ไม่ด่วน',
-      creator_id: formData.creator_id,
-      posted_by: formData.posted_by
-    });
+      creator_id: prev.creator_id,
+      posted_by: prev.posted_by
+    }));
+    removeImage();
   };
 
   return (
     <>
       <Navbar onLogout={() => {
-        supabase.auth.signOut().then(() => {
-          window.location.href = '/';
-        });
+        supabase.auth.signOut().then(() => { window.location.href = '/'; });
       }} />
       <div style={styles.page}>
         <div style={styles.container}>
           <div style={styles.formCard}>
             <h2 style={styles.formTitle}>สร้างภารกิจใหม่</h2>
             <form onSubmit={handleSubmit}>
-              
+              {/* ข้อมูลภารกิจ */}
               <div style={styles.inputGroup}>
                 <label style={styles.label}>หัวข้อภารกิจ *</label>
                 <input
@@ -250,6 +240,66 @@ export default function PostTask() {
                 />
               </div>
 
+              {/* อัปโหลดรูปภาพ */}
+              <div style={styles.inputGroup}>
+                <label style={styles.label}>รูปภาพ (≤ {MAX_MB}MB)</label>
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={onDrop}
+                  onClick={openPicker}
+                  style={{
+                    border: '2px dashed #cbd5e1',
+                    borderRadius: '12px',
+                    padding: '16px',
+                    textAlign: 'center',
+                    color: '#64748b',
+                    background: '#f8fafc',
+                    cursor: 'pointer'
+                  }}
+                >
+                  {preview
+                    ? 'คลิกเพื่อเปลี่ยนรูป'
+                    : 'ลากและวางรูปที่นี่ หรือคลิกเพื่อเลือกจากเครื่อง/แกลเลอรี'}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={onPick}
+                    style={{ display: 'none' }}
+                  />
+                </div>
+
+                {preview && (
+                  <div style={{ marginTop: 10, position: 'relative', width: '100%' }}>
+                    <img
+                      src={preview}
+                      alt=""
+                      style={{ width: '100%', borderRadius: 12, objectFit: 'cover', maxHeight: 260 }}
+                    />
+                    <button
+                      type="button"
+                      onClick={removeImage}
+                      style={{
+                        position: 'absolute',
+                        top: 10,
+                        right: 10,
+                        fontSize: 12,
+                        padding: '6px 10px',
+                        borderRadius: 8,
+                        border: 'none',
+                        background: 'rgba(0,0,0,0.6)',
+                        color: '#fff',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      ลบรูป
+                    </button>
+                  </div>
+                )}
+              </div>
+              {/* จบอัปโหลดรูปภาพ */}
+
+              {/* ประเภทภารกิจ และคณะ */}
               <div style={styles.row}>
                 <div style={styles.inputGroup}>
                   <label style={styles.label}>ประเภทภารกิจ *</label>
@@ -293,6 +343,7 @@ export default function PostTask() {
                 </div>
               </div>
 
+              {/* แต้มให้ และ วันที่สิ้นสุด */}
               <div style={styles.row}>
                 <div style={styles.inputGroup}>
                   <label style={styles.label}>แต้มให้ *</label>
@@ -324,87 +375,58 @@ export default function PostTask() {
                 </div>
               </div>
 
+              {/* ระดับความเร่งด่วน */}
               <div style={styles.inputGroup}>
                 <label style={styles.label}>ระดับความเร่งด่วน</label>
                 <div style={styles.urgencyContainer}>
-                  {[
-                    { value: 'ไม่ด่วน', color: '#10b981' },
-                    { value: 'ปานกลาง', color: '#f59e0b' },
-                    { value: 'ด่วน', color: '#ef4444' }
-                  ].map(({ value, color }) => (
-                    <button
-                      type="button"
-                      key={value}
-                      onClick={() => handleUrgencyChange(value)}
-                      disabled={loading}
-                      style={{
-                        ...styles.urgencyButton,
-                        backgroundColor: formData.urgency === value ? color : '#f3f4f6',
-                        color: formData.urgency === value ? '#fff' : '#6b7280',
-                        transform: formData.urgency === value ? 'translateY(-2px)' : 'none',
-                        boxShadow: formData.urgency === value ? '0 4px 12px rgba(0,0,0,0.15)' : '0 2px 4px rgba(0,0,0,0.1)'
-                      }}
-                    >
-                      {value}
-                    </button>
-                  ))}
+                  {[ { value: 'ไม่ด่วน', color: '#10b981' }, { value: 'ปานกลาง', color: '#f59e0b' }, { value: 'ด่วน', color: '#ef4444' }]
+                    .map(({ value, color }) => (
+                      <button
+                        type="button"
+                        key={value}
+                        onClick={() => handleUrgencyChange(value)}
+                        disabled={loading}
+                        style={{
+                          ...styles.urgencyButton,
+                          backgroundColor: formData.urgency === value ? color : '#f3f4f6',
+                          color: formData.urgency === value ? '#fff' : '#6b7280',
+                          transform: formData.urgency === value ? 'translateY(-2px)' : 'none',
+                          boxShadow: formData.urgency === value ? '0 4px 12px rgba(0,0,0,0.15)' : '0 2px 4px rgba(0,0,0,0.1)'
+                        }}
+                      >
+                        {value}
+                      </button>
+                    ))}
                 </div>
               </div>
 
               <div style={styles.buttonGroup}>
-                <button 
-                  type="button" 
-                  style={styles.cancelButton}
-                  onClick={handleCancel}
-                  disabled={loading}
-                >
+                <button type="button" style={styles.cancelButton} onClick={handleCancel} disabled={loading}>
                   ยกเลิก
                 </button>
-                <button 
-                  type="submit" 
-                  style={{
-                    ...styles.submitButton,
-                    opacity: loading ? 0.7 : 1,
-                    transform: loading ? 'scale(0.98)' : 'scale(1)'
-                  }}
+                <button
+                  type="submit"
+                  style={{ ...styles.submitButton, opacity: loading ? 0.7 : 1, transform: loading ? 'scale(0.98)' : 'scale(1)' }}
                   disabled={loading}
                 >
-                  {loading ? (
-                    <>
-                      <span style={styles.spinner}></span>
-                      กำลังส่ง...
-                    </>
-                  ) : (
-                    <>สร้างภารกิจ</>
-                  )}
+                  {loading ? (<><span style={styles.spinner}></span>กำลังส่ง...</>) : (<>สร้างภารกิจ</>)}
                 </button>
               </div>
             </form>
           </div>
         </div>
 
-        {/* Modal Popup */}
         {showModal && (
           <div style={styles.modalOverlay} onClick={closeModal}>
             <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
               <div style={styles.modalHeader}>
-                <div style={{
-                  ...styles.modalIcon,
-                  backgroundColor: modalType === 'success' ? '#10b981' : '#ef4444'
-                }}>
+                <div style={{ ...styles.modalIcon, backgroundColor: modalType === 'success' ? '#10b981' : '#ef4444' }}>
                   {modalType === 'success' ? '✓' : '✗'}
                 </div>
-                <h3 style={styles.modalTitle}>
-                  {modalType === 'success' ? 'สำเร็จ!' : 'เกิดข้อผิดพลาด'}
-                </h3>
+                <h3 style={styles.modalTitle}>{modalType === 'success' ? 'สำเร็จ!' : 'เกิดข้อผิดพลาด'}</h3>
               </div>
               <p style={styles.modalMessage}>{statusMessage}</p>
-              <button 
-                style={styles.modalButton}
-                onClick={closeModal}
-              >
-                ตกลง
-              </button>
+              <button style={styles.modalButton} onClick={closeModal}>ตกลง</button>
             </div>
           </div>
         )}
@@ -413,7 +435,9 @@ export default function PostTask() {
   );
 }
 
-const styles = {
+
+const styles = { 
+
   page: {
     backgroundColor: '#f8fafc',
     minHeight: '100vh',
@@ -616,35 +640,12 @@ const styles = {
     fontFamily: 'inherit'
   }
 };
-
-// เพิ่ม CSS animation (ใน CSS file หรือ styled-components)
+// animation styles (คงเดิม)
 const styleSheet = document.createElement("style");
 styleSheet.innerText = `
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-@keyframes modalAppear {
-  from {
-    opacity: 0;
-    transform: translateY(-20px) scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-input:focus, select:focus, textarea:focus {
-  outline: none !important;
-  border-color: #3b82f6 !important;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1) !important;
-}
-
-button:hover:not(:disabled) {
-  transform: translateY(-2px) !important;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15) !important;
-}
+@keyframes spin { 0% { transform: rotate(0deg);} 100% { transform: rotate(360deg);} }
+@keyframes modalAppear { from { opacity: 0; transform: translateY(-20px) scale(0.95);} to { opacity: 1; transform: translateY(0) scale(1);} }
+input:focus, select:focus, textarea:focus { outline: none !important; border-color: #3b82f6 !important; box-shadow: 0 0 0 3px rgba(59,130,246,.1) !important; }
+button:hover:not(:disabled) { transform: translateY(-2px) !important; box-shadow: 0 8px 25px rgba(0,0,0,.15) !important; }
 `;
 document.head.appendChild(styleSheet);
