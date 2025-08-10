@@ -113,7 +113,7 @@ export default function AdminLogin() {
     // 3. ถ้าตรงกัน ให้ใช้งานต่อ
     localStorage.setItem('admin_logged_in', 'true')
     localStorage.setItem('admin_email', username)
-    window.location.href = '/admin/rewards'
+    window.location.href = '/HomeAdmin' // เปลี่ยนเส้นทางไปยังหน้า Admin Home
     setLoading(false)
   }
 

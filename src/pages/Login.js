@@ -40,7 +40,7 @@ export default function Login() {
 
       // ถ้า `verified_at` เป็น null (ยังไม่ได้ยืนยันตัวตน)
       if (!userProfile?.verified_at) {
-        navigate('/verify-citizen')  // ไปหน้าการยืนยันตัวตน
+        navigate('/verify')  // ไปหน้าการยืนยันตัวตน
       } else {
         navigate('/home')  // ถ้ายืนยันตัวตนแล้ว, ไปหน้า Home
       }

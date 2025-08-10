@@ -9,6 +9,7 @@ import PostTask from './pages/PostTask'
 import VerifyCitizen from './pages/verify'
 import AdminLogin from './pages/AdminLogin'
 import AdminRewards from './pages/AdminRewards'
+import AdminHome from './pages/AdminHome'
 export default function App() {
   return (
     <BrowserRouter>
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="/post-task" element={<PostTask />} />
         <Route path="/verify" element={<VerifyCitizen />} />
         <Route path="/Admin" element={<AdminLogin />} />
+        <Route path="/HomeAdmin" element={<AdminHome />} />
         <Route path="/admin/rewards" element={<AdminRewards />} />
       </Routes>
     </BrowserRouter>
