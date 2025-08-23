@@ -62,27 +62,40 @@ export default function PostTask() {
   const [modalType, setModalType] = useState('success'); 
 
   const fetchUser = async () => {
-    try {
-      const { data: { user }, error } = await supabase.auth.getUser();
-      if (error) {
-        console.error('Error fetching user:', error);
-        showModalMessage('ไม่สามารถดึงข้อมูลผู้ใช้ได้', 'error');
-        return;
-      }
-      if (user) {
-        setFormData(prev => ({
-          ...prev,
-          creator_id: user.id,
-          posted_by: user.email || user.id
-        }));
-      } else {
-        showModalMessage('กรุณาเข้าสู่ระบบก่อนสร้างภารกิจ', 'error');
-      }
-    } catch (err) {
-      console.error('Error in fetchUser:', err);
-      showModalMessage('เกิดข้อผิดพลาดในการดึงข้อมูลผู้ใช้', 'error');
+  try {
+    // 1. ดึง ID ของผู้ใช้จากตาราง auth.users (ID ที่มาจากการล็อกอิน)
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) {
+      console.error('Error fetching user from auth:', authError);
+      showModalMessage('กรุณาเข้าสู่ระบบก่อนสร้างภารกิจ', 'error');
+      return;
     }
-  };
+
+    // 2. ใช้ auth.users ID เพื่อค้นหา ID ที่ถูกต้องในตาราง public.users
+    const { data: publicUserData, error: publicUserError } = await supabase
+      .from('users')
+      .select('id')
+      .eq('auth_id', user.id) // ใช้ auth_id ที่เชื่อมโยงกัน
+      .single();
+
+    if (publicUserError || !publicUserData) {
+      console.error('User not found in public.users table:', publicUserError);
+      showModalMessage('ไม่พบข้อมูลผู้ใช้ กรุณาเข้าสู่ระบบใหม่', 'error');
+      return;
+    }
+
+    // 3. ตั้งค่า creator_id ด้วย ID ที่ถูกต้องจาก public.users
+    setFormData(prev => ({
+      ...prev,
+      creator_id: publicUserData.id,
+      posted_by: user.email || user.id
+    }));
+
+  } catch (err) {
+    console.error('Unexpected error in fetchUser:', err);
+    showModalMessage('เกิดข้อผิดพลาดในการดึงข้อมูลผู้ใช้', 'error');
+  }
+};
 
   useEffect(() => {
     fetchUser();
@@ -132,39 +145,48 @@ export default function PostTask() {
     return true;
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!validateForm()) return;
+  // ...ในฟังก์ชัน handleSubmit
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  if (!validateForm()) return;
 
-    setLoading(true);
-    try {
-      const imageUrl = await uploadImage(); 
+  setLoading(true);
 
-      const taskData = {
-        title: formData.title.trim(),
-        description: formData.description.trim(),
-        category: formData.category,
-        faculty: formData.faculty,
-        reward_points: parseInt(formData.reward_points, 10),
-        deadline: formData.deadline,
-        urgency: formData.urgency,
-        creator_id: formData.creator_id,
-        posted_by: formData.posted_by,
-        image_urls: imageUrl ? [imageUrl] : [] 
-      };
+  // *** เพิ่มโค้ดส่วนนี้เพื่อตรวจสอบค่า ***
+  console.log('--- Before submitting task ---');
+  console.log('Creator ID to be sent:', formData.creator_id);
+  console.log('Posted by:', formData.posted_by);
+  console.log('-----------------------------');
 
-      const { data, error } = await supabase
-        .from('tasks')                  
-        .insert([taskData])
-        .select();
+  try {
+    const imageUrl = await uploadImage(); 
 
-      if (error) {
-        console.error('Supabase error:', error);
-        const errorMessage = error.message || error.details || error.hint || `รหัสข้อผิดพลาด: ${error.code}`;
-        showModalMessage(`เกิดข้อผิดพลาด: ${errorMessage}`, 'error');
-        setLoading(false);
-        return;
-      }
+    const taskData = {
+      title: formData.title.trim(),
+      description: formData.description.trim(),
+      category: formData.category,
+      faculty: formData.faculty,
+      reward_points: parseInt(formData.reward_points, 10),
+      deadline: formData.deadline,
+      urgency: formData.urgency,
+      creator_id: formData.creator_id, // ค่านี้แหละที่เราอยากตรวจสอบ
+      posted_by: formData.posted_by,
+      image_urls: imageUrl ? [imageUrl] : [] 
+    };
+
+    const { data, error } = await supabase
+      .from('tasks')                  
+      .insert([taskData])
+      .select();
+
+    if (error) {
+      console.error('Supabase error:', error);
+      const errorMessage = error.message || error.details || error.hint || `รหัสข้อผิดพลาด: ${error.code}`;
+      showModalMessage(`เกิดข้อผิดพลาด: ${errorMessage}`, 'error');
+      setLoading(false);
+      return;
+    }
+    //...
 
       showModalMessage('สร้างภารกิจสำเร็จแล้ว!', 'success');
 

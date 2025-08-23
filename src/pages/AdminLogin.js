@@ -1,6 +1,7 @@
-import React, { useState } from 'react'
-import supabase from '../supabaseClient'
-import logo from '../asset/logoweb.png'
+import React, { useState } from 'react';
+import supabase from '../supabaseClient';
+import logo from '../asset/logoweb.png';
+import { useNavigate } from 'react-router-dom';
 
 const styles = {
   wrapper: {
@@ -66,56 +67,71 @@ const styles = {
     cursor: 'pointer'
   },
   link: {
-    marginTop: '15px',
-    textAlign: 'center',
     color: '#0077c2',
-    cursor: 'pointer',
-    fontSize: '14px'
+    fontSize: '14px',
+    marginTop: '15px',
+    display: 'block'
+  },
+  error: {
+    color: '#c0392b',
+    fontSize: '14px',
+    marginTop: '10px'
   }
-}
+};
+
+const ADMIN_EMAILS = ['admin@g.com'];
 
 export default function AdminLogin() {
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [loading, setLoading] = useState(false)
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const navigate = useNavigate();
 
   const handleLogin = async (e) => {
-    e.preventDefault()
-    setLoading(true)
-    setError('')
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
 
-    // 1. เช็ค email กับ password ใน Supabase Auth
-    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
-      email: username,
-      password: password
-    })
+    try {
+      // ใช้ signInWithPassword พร้อมกับกำหนด storage เป็น sessionStorage
+      const { data, error } = await supabase.auth.signInWithPassword(
+        {
+          email: username,
+          password: password,
+        },
+        {
+          auth: {
+            storage: window.sessionStorage, // แก้ไขที่นี่
+            flowType: 'pkce'
+          }
+        }
+      );
 
-    if (signInError || !signInData?.user) {
-      setError('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง (Auth)')
-      setLoading(false)
-      return
+      if (error) {
+        setError(error.message || 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ');
+        setLoading(false);
+        return;
+      }
+
+      const { user } = data;
+
+      // ตรวจสอบว่าผู้ใช้ที่ล็อกอินเป็น Admin
+      if (user && ADMIN_EMAILS.includes(user.email)) {
+        navigate('/HomeAdmin');
+      } else {
+        await supabase.auth.signOut({ scope: 'local' });
+        await supabase.auth.signOut({ scope: 'session' });
+        setError('คุณไม่มีสิทธิ์เข้าถึงหน้านี้');
+      }
+
+    } catch (err) {
+      console.error('Login error:', err);
+      setError('เกิดข้อผิดพลาดในการเข้าสู่ระบบ');
+    } finally {
+      setLoading(false);
     }
-
-    // 2. เช็ค email ในตาราง Admin
-    const { data: adminData, error: adminError } = await supabase
-      .from('Admin')
-      .select('*')
-      .eq('email', username)
-      .single()
-
-    if (adminError || !adminData) {
-      setError('ไม่พบบัญชีผู้ดูแลระบบนี้')
-      setLoading(false)
-      return
-    }
-
-    // 3. ถ้าตรงกัน ให้ใช้งานต่อ
-    localStorage.setItem('admin_logged_in', 'true')
-    localStorage.setItem('admin_email', username)
-    window.location.href = '/HomeAdmin' // เปลี่ยนเส้นทางไปยังหน้า Admin Home
-    setLoading(false)
-  }
+  };
 
   return (
     <div style={styles.wrapper}>
@@ -142,9 +158,8 @@ export default function AdminLogin() {
             {loading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
           </button>
         </form>
-        {error && <p style={{ color: 'red', marginTop: 10 }}>{error}</p>}
-        <div style={styles.link}>ลืมรหัสผ่าน? ติดต่อผู้ดูแลระบบ</div>
+        {error && <div style={styles.error}>{error}</div>}
       </div>
     </div>
-  )
+  );
 }

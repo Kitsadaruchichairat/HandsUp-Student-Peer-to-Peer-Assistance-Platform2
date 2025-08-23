@@ -1,73 +1,10 @@
-import React from 'react'
-import { useNavigate } from 'react-router-dom'
-import { FaUsers, FaGift, FaChartBar, FaCog } from 'react-icons/fa'
+import React, { useEffect, useState } from 'react';
+import supabase from '../supabaseClient';
+import { FaUsers, FaGift, FaChartBar } from 'react-icons/fa'; // แก้ไข: ลบ FaUserShield ออก
 
 const styles = {
-  layout: {
-    display: 'flex',
-    minHeight: '100vh',
-    background: '#f7fafd'
-  },
-  sidebar: {
-    width: '220px',
-    background: '#fff',
-    boxShadow: '2px 0 8px rgba(60,72,88,0.08)',
-    padding: '32px 0 0 0',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '8px'
-  },
-  sidebarTitle: {
-    fontWeight: 'bold',
-    fontSize: '20px',
-    color: '#222',
-    marginBottom: '32px',
-    paddingLeft: '32px'
-  },
-  menu: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px'
-  },
-  menuItem: isActive => ({
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-    padding: '12px 32px',
-    fontSize: '16px',
-    color: isActive ? '#1976d2' : '#374151',
-    background: isActive ? '#eaf2fd' : 'none',
-    borderRadius: '8px',
-    cursor: 'pointer',
-    fontWeight: isActive ? 'bold' : 'normal'
-  }),
-  main: {
-    flex: 1,
-    padding: '32px 40px'
-  },
-  topbar: {
-    display: 'flex',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: '18px',
-    marginBottom: '18px'
-  },
-  userBox: {
-    background: '#fff',
-    borderRadius: '12px',
-    padding: '8px 18px',
-    boxShadow: '0 2px 8px rgba(60,72,88,0.08)',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px'
-  },
-  userName: {
-    fontWeight: 'bold',
-    color: '#1976d2'
-  },
-  userLevel: {
-    fontSize: '13px',
-    color: '#a0a0a0'
+  container: {
+    fontFamily: 'Inter, sans-serif'
   },
   dashboardTitle: {
     fontWeight: 'bold',
@@ -102,75 +39,64 @@ const styles = {
     fontWeight: 'bold',
     fontSize: '22px',
     marginBottom: '2px'
-  },
-  cardDesc: {
-    fontSize: '14px',
-    color: '#374151'
   }
-}
+};
 
 export default function AdminHome() {
-  const navigate = useNavigate()
-  // ตัวอย่างข้อมูล dashboard
-  const dashboard = [
-    { icon: <FaUsers color="#1976d2" />, title: 'ผู้ใช้งานทั้งหมด', value: '1,250 คน', desc: '', color: '#1976d2' },
-    { icon: <FaChartBar color="#e53935" />, title: 'ภารกิจรายงานผิด', value: '12 ภารกิจ', desc: '', color: '#e53935' },
-    { icon: <FaUsers color="#f39c12" />, title: 'ผู้ดูแลระบบ', value: '2 คน', desc: '', color: '#f39c12' },
-    { icon: <FaGift color="#43a047" />, title: 'ของรางวัลแยกประเภท', value: '25 ชิ้น', desc: '', color: '#43a047' }
-  ]
+  const [counts, setCounts] = useState({ users: 0, reports: 0, rewards: 0 });
+  const [loading, setLoading] = useState(true);
 
-  // เมนู sidebar
-  const menu = [
-    { label: 'Dashboard', icon: <FaChartBar />, path: '/admin/home' },
-    { label: 'จัดการผู้ใช้', icon: <FaUsers />, path: '/admin/users' },
-    { label: 'จัดการรางวัล', icon: <FaGift />, path: '/admin/rewards' },
-    { label: 'ภารกิจ/ดูรายงาน', icon: <FaChartBar />, path: '/admin/missions' },
-    { label: 'ตั้งค่า', icon: <FaCog />, path: '/admin/settings' }
-  ]
+  useEffect(() => {
+    fetchCounts();
+  }, []);
 
-  // ตัวอย่าง user
-  const user = { name: 'admin_user', level: 'Platinum', points: 1500 }
+  const fetchCounts = async () => {
+    try {
+      // Fetch user count
+      const { count: users } = await supabase.from('users').select('*', { count: 'exact', head: true });
+      
+      // Fetch report count
+      const { count: reports } = await supabase.from('reports').select('*', { count: 'exact', head: true });
+      
+      // Fetch reward count
+      const { count: rewards } = await supabase.from('rewards').select('*', { count: 'exact', head: true });
+      
+      setCounts({
+        users,
+        reports,
+        rewards
+      });
+      
+    } catch (error) {
+      console.error('Error fetching dashboard counts:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  // กำหนด active menu จาก path (ปรับตาม router จริง)
-  const activePath = window.location.pathname
+  const dashboardCards = [
+    { icon: <FaUsers color="#1976d2" />, title: 'จำนวนผู้ใช้งานทั้งหมด', value: loading ? '...' : `${counts.users || 0} คน` },
+    { icon: <FaChartBar color="#e53935" />, title: 'ภารกิจที่รายงานผิด', value: loading ? '...' : `${counts.reports || 0} ภารกิจ` },
+    { icon: <FaGift color="#43a047" />, title: 'ของรางวัล', value: loading ? '...' : `${counts.rewards || 0} ชิ้น` }
+  ];
 
   return (
-    <div style={styles.layout}>
-      <aside style={styles.sidebar}>
-        <div style={styles.sidebarTitle}>HandsUp Admin</div>
-        <nav style={styles.menu}>
-          {menu.map(item => (
-            <div
-              key={item.label}
-              style={styles.menuItem(activePath === item.path)}
-              onClick={() => navigate(item.path)}
-            >
-              {item.icon}
-              {item.label}
-            </div>
-          ))}
-        </nav>
-      </aside>
-      <main style={styles.main}>
-        <div style={styles.topbar}>
-          <div style={styles.userBox}>
-            <span style={styles.userName}>{user.name}</span>
-            <span style={styles.userLevel}>{user.level} - {user.points} แต้ม</span>
-          </div>
-        </div>
-        <div style={styles.dashboardTitle}>Dashboard</div>
-        <div style={styles.dashboardSubtitle}>ภาพรวมระบบ HandsUp</div>
+    <div style={styles.container}>
+      <div style={styles.dashboardTitle}>Dashboard</div>
+      <div style={styles.dashboardSubtitle}>ภาพรวมระบบ HandsUp</div>
+      {loading ? (
+        <div style={{ textAlign: 'center', padding: '50px' }}>กำลังโหลดข้อมูล...</div>
+      ) : (
         <div style={styles.cardGrid}>
-          {dashboard.map(card => (
+          {dashboardCards.map(card => (
             <div key={card.title} style={styles.card}>
               <div style={{ marginBottom: 8 }}>{card.icon}</div>
-              <div style={{ ...styles.cardTitle, color: card.color }}>{card.title}</div>
-              <div style={{ ...styles.cardValue, color: card.color }}>{card.value}</div>
-              {card.desc && <div style={styles.cardDesc}>{card.desc}</div>}
+              <div style={styles.cardTitle}>{card.title}</div>
+              <div style={styles.cardValue}>{card.value}</div>
             </div>
           ))}
         </div>
-      </main>
+      )}
     </div>
-  )
+  );
 }

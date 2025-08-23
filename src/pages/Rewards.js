@@ -6,6 +6,10 @@ export default function Rewards() {
   const [rewards, setRewards] = useState([])
   const [filter, setFilter] = useState('ทั้งหมด')
   const [userPoints, setUserPoints] = useState(0)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [rewardHistory, setRewardHistory] = useState([])
+  const [redeemError, setRedeemError] = useState('')
+  const [showInsufficientPoints, setShowInsufficientPoints] = useState(false) // เพิ่ม state สำหรับแสดง popup
 
   useEffect(() => {
     fetchRewards()
@@ -18,7 +22,6 @@ export default function Rewards() {
   }
 
   const fetchUserPoints = async () => {
-    // สมมติ email เก็บใน localStorage หลัง login
     const email = localStorage.getItem('user_email')
     if (!email) return
     const { data, error } = await supabase
@@ -26,16 +29,55 @@ export default function Rewards() {
       .select('points')
       .eq('email', email)
       .single()
-
-    if (error) {
-      console.error('Error fetching user points:', error)
-      return
-    }
-
+    if (error) return
     setUserPoints(data.points)
   }
 
-  // ตัวอย่าง filter (ปรับตามประเภทจริงใน DB)
+  const fetchRewardHistory = async () => {
+    const email = localStorage.getItem('user_email')
+    if (!email) return
+    const { data, error } = await supabase
+      .from('reward_history')
+      .select('reward_id, created_at, rewards(name)')
+      .eq('user_email', email)
+      .order('created_at', { ascending: false })
+    setRewardHistory(data || [])
+  }
+
+  const handleOpenHistory = async () => {
+    await fetchRewardHistory()
+    setHistoryOpen(true)
+  }
+
+  const handleRedeem = async (reward) => {
+    setRedeemError('')
+    setShowInsufficientPoints(false) // Reset popup visibility
+    if (userPoints < reward.points_required) {
+      setShowInsufficientPoints(true) // แสดง popup แจ้งเตือนแต้มไม่พอ
+      return
+    }
+    
+    const email = localStorage.getItem('user_email')
+
+    await supabase.from('reward_history').insert({
+      user_email: email,
+      reward_id: reward.id,
+      created_at: new Date().toISOString()
+    })
+    
+    await supabase.from('users')
+      .update({ points: userPoints - reward.points_required })
+      .eq('email', email)
+    
+    await supabase.from('rewards')
+      .update({ quantity_available: reward.quantity_available - 1 })
+      .eq('id', reward.id)
+    
+    fetchRewards()
+    fetchUserPoints()
+    setRedeemError('แลกรางวัลสำเร็จ!')
+  }
+
   const categories = ['ทั้งหมด', 'อาหารและเครื่องดื่ม', 'การศึกษา', 'สินค้า']
   const filteredRewards = filter === 'ทั้งหมด'
     ? rewards
@@ -57,6 +99,11 @@ export default function Rewards() {
               <span style={styles.pointsLabel}>แต้ม</span>
             </div>
           </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
+            <button style={styles.historyBtn} onClick={handleOpenHistory}>
+              ดูประวัติการแลกรางวัล
+            </button>
+          </div>
           <div style={styles.filterBar}>
             {categories.map(cat => (
               <button
@@ -72,11 +119,23 @@ export default function Rewards() {
               </button>
             ))}
           </div>
+          {redeemError && (
+            <div style={{ color: redeemError === 'แลกรางวัลสำเร็จ!' ? 'green' : 'red', marginBottom: 16 }}>
+              {redeemError}
+            </div>
+          )}
+          {showInsufficientPoints && ( // เพิ่มส่วนนี้เพื่อแสดง popup
+            <div style={styles.popup}>
+              <div style={styles.popupContent}>
+                <p style={styles.popupMessage}>แต้มของคุณไม่เพียงพอสำหรับแลกรางวัลนี้</p>
+                <button style={styles.popupCloseBtn} onClick={() => setShowInsufficientPoints(false)}>ปิด</button>
+              </div>
+            </div>
+          )}
           <div style={styles.grid}>
             {filteredRewards.length === 0 && <p>ไม่มีข้อมูลรางวัล</p>}
             {filteredRewards.map(r => (
               <div key={r.id} style={styles.card}>
-                {/* ถ้ามีรูปภาพ <img src={r.image_url} style={styles.img} alt={r.name} /> */}
                 <div style={styles.cardBody}>
                   <h3 style={styles.rewardName}>{r.name}</h3>
                   <div style={styles.rewardDesc}>{r.description}</div>
@@ -85,11 +144,40 @@ export default function Rewards() {
                     <span style={styles.rewardQty}>เหลือ {r.quantity_available}</span>
                   </div>
                 </div>
-                <button style={styles.redeemBtn}>แลกรางวัล</button>
+                <button
+                  style={styles.redeemBtn}
+                  onClick={() => handleRedeem(r)}
+                  disabled={r.quantity_available <= 0}
+                >
+                  แลกรางวัล
+                </button>
               </div>
             ))}
           </div>
         </div>
+        {/* Modal ประวัติการแลกรางวัล */}
+        {historyOpen && (
+          <div style={styles.modalBg}>
+            <div style={styles.modalBox}>
+              <h3 style={{ marginBottom: 16 }}>ประวัติการแลกรางวัล</h3>
+              {rewardHistory.length === 0 ? (
+                <p>ไม่มีประวัติการแลกรางวัล</p>
+              ) : (
+                <ul>
+                  {rewardHistory.map((h, idx) => (
+                    <li key={idx} style={{ marginBottom: 10 }}>
+                      <b>{h.rewards?.name || '-'}</b> <br />
+                      วันที่แลก: {new Date(h.created_at).toLocaleString()}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <button style={styles.redeemBtn} onClick={() => setHistoryOpen(false)}>
+                ปิด
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </>
   )
@@ -218,5 +306,66 @@ const styles = {
     fontWeight: 'bold',
     fontSize: '16px',
     cursor: 'pointer'
-  }
+  },
+  historyBtn: {
+    background: '#fff',
+    color: '#1976d2',
+    border: '1px solid #1976d2',
+    borderRadius: '8px',
+    padding: '8px 20px',
+    fontWeight: 'bold',
+    fontSize: '16px',
+    cursor: 'pointer'
+  },
+  modalBg: {
+    position: 'fixed',
+    top: 0, left: 0, width: '100vw', height: '100vh',
+    background: 'rgba(0,0,0,0.2)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1000
+  },
+  modalBox: {
+    background: '#fff',
+    borderRadius: '14px',
+    boxShadow: '0 4px 24px rgba(60,72,88,0.12)',
+    padding: '32px 24px',
+    minWidth: '320px',
+    maxWidth: '90vw'
+  },
+  popup: {
+    position: 'fixed',
+    top: '50%',
+    left: '50%',
+    transform: 'translate(-50%, -50%)',
+    background: 'rgba(0,0,0,0.5)',
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000
+  },
+  popupContent: {
+    background: '#fff',
+    padding: '20px',
+    borderRadius: '10px',
+    boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
+    textAlign: 'center',
+    maxWidth: '400px',
+    width: '100%'
+  },
+  popupMessage: {
+    fontSize: '18px',
+    color: '#d32f2f',
+    marginBottom: '20px'
+  },
+  popupCloseBtn: {
+    background: '#1976d2',
+    color: '#fff',
+    border: 'none',
+    borderRadius: '8px',
+    padding: '10px 20px',
+    cursor: 'pointer',
+    fontWeight: 'bold'
+  },
 }
