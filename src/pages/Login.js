@@ -1,8 +1,9 @@
-import React, { useState } from 'react'
-import supabase from '../supabaseClient'
-import { useNavigate } from 'react-router-dom'
-import logo from '../asset/logoweb.png'
+import React, { useState } from 'react';
+import supabase from '../supabaseClient';
+import { useNavigate } from 'react-router-dom';
+import logo from '../asset/logoweb.png';
 
+// All styles are moved to the top of the file
 const styles = {
   wrapper: {
     backgroundColor: '#e6f0fa',
@@ -85,27 +86,96 @@ const styles = {
   success: {
     color: '#43a047',
     marginTop: '10px'
+  },
+  // Updated Modal styles to match PostTask design
+  modalOverlay: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    display: 'flex',
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
+    backdropFilter: 'blur(4px)'
+  },
+  modal: {
+    backgroundColor: '#ffffff',
+    borderRadius: '18px',
+    padding: '28px',
+    maxWidth: '380px',
+    width: '90%',
+    boxShadow: '0 25px 60px rgba(0, 0, 0, 0.2)',
+    animation: 'modalAppear 0.3s ease-out',
+    textAlign: 'center'
+  },
+  modalHeader: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    marginBottom: '18px'
+  },
+  modalIcon: {
+    width: '55px',
+    height: '55px',
+    borderRadius: '50%',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: '22px',
+    marginBottom: '14px',
+    color: '#ffffff'
+  },
+  modalTitle: {
+    fontSize: '19px',
+    fontWeight: '700',
+    color: '#1f2937',
+    margin: 0
+  },
+  modalMessage: {
+    fontSize: '15px',
+    color: '#6b7280',
+    marginBottom: '22px',
+    lineHeight: '1.5'
+  },
+  modalButton: {
+    backgroundColor: '#3b82f6',
+    color: '#ffffff',
+    border: 'none',
+    padding: '11px 22px',
+    borderRadius: '10px',
+    cursor: 'pointer',
+    fontWeight: '600',
+    fontSize: '14px',
+    transition: 'all 0.3s ease',
+    fontFamily: 'inherit'
   }
-}
+};
 
-// Custom Modal (ทดแทน alert)
-const Modal = ({ message, onClose }) => {
+// Custom Modal with improved design (matching PostTask style)
+const Modal = ({ message, onClose, type = 'error' }) => {
   if (!message) return null;
+  
+  const isError = type === 'error' || message.includes('error') || message.includes('ข้อผิดพลาด') || message.includes('ไม่ถูกต้อง');
+  
   return (
-    <div style={{ ...styles.wrapper, backgroundColor: 'rgba(0,0,0,0.5)', position: 'fixed', top: 0, left: 0, zIndex: 999 }}>
-      <div style={{ ...styles.container, padding: '40px', textAlign: 'center' }}>
-        <p style={{ ...styles.title, marginBottom: '20px' }}>แจ้งเตือน</p>
-        <p>{message}</p>
-        <button
-          onClick={onClose}
-          style={{
-            ...styles.button,
-            backgroundColor: '#0077c2',
-            marginTop: '20px',
-            width: 'auto',
-            padding: '10px 20px'
-          }}
-        >
+    <div style={styles.modalOverlay} onClick={onClose}>
+      <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+        <div style={styles.modalHeader}>
+          <div style={{ 
+            ...styles.modalIcon, 
+            backgroundColor: isError ? '#ef4444' : '#10b981' 
+          }}>
+            {isError ? '✗' : '✓'}
+          </div>
+          <h3 style={styles.modalTitle}>
+            {isError ? 'เกิดข้อผิดพลาด' : 'สำเร็จ!'}
+          </h3>
+        </div>
+        <p style={styles.modalMessage}>{message}</p>
+        <button style={styles.modalButton} onClick={onClose}>
           ตกลง
         </button>
       </div>
@@ -114,72 +184,125 @@ const Modal = ({ message, onClose }) => {
 };
 
 export default function Login() {
-  const navigate = useNavigate()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [modalMessage, setModalMessage] = useState('')
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [modalMessage, setModalMessage] = useState('');
+  const [modalType, setModalType] = useState('error');
+
+  const showModalMessage = (message, type = 'error') => {
+    setModalMessage(message);
+    setModalType(type);
+  };
 
   const handleLogin = async (e) => {
     e.preventDefault();
-    setLoading(true)
+    setLoading(true);
 
     try {
-      // 1. ตรวจสอบข้อมูลล็อกอิน
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
         email,
         password
-      })
+      });
 
       if (authError) {
-        setModalMessage(authError.message)
-        setLoading(false)
-        return
+        showModalMessage(authError.message, 'error');
+        setLoading(false);
+        return;
       }
+
+      // Check user's verification status
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('is_verified')
+        .eq('auth_id', authData.user.id)
+        .single();
       
-      // 2. ถ้าล็อกอินสำเร็จ ไปหน้าหลัก (โดยไม่ต้องเก็บ user_id ใน localStorage)
-      navigate('/home');
+      if (userError) {
+        console.error('Error fetching user data:', userError);
+        showModalMessage('ไม่พบข้อมูลผู้ใช้ กรุณาลองใหม่อีกครั้ง', 'error');
+        setLoading(false);
+        return;
+      }
+
+      // Navigate based on verification status
+      if (userData?.is_verified) {
+        navigate('/home');
+      } else {
+        navigate('/verify');
+      }
 
     } catch (error) {
       console.error('Login error:', error);
-      setModalMessage('เกิดข้อผิดพลาดในการเข้าสู่ระบบ');
+      showModalMessage('เกิดข้อผิดพลาดในการเข้าสู่ระบบ', 'error');
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   return (
-    <div style={styles.wrapper}>
-      <div style={styles.container}>
-        <img src={logo} alt="HandsUp Logo" style={styles.logo} />
-        <div style={styles.welcomeTitle}>เข้าสู่ระบบ</div>
-        <div style={styles.welcomeSubtitle}>เพื่อเข้าใช้งานระบบ HandsUp</div>
-        <form onSubmit={handleLogin}>
-          <input
-            type="email"
-            placeholder="อีเมล"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            style={styles.input}
-            required
+    <>
+      <div style={styles.wrapper}>
+        <div style={styles.container}>
+          <img src={logo} alt="HandsUp Logo" style={styles.logo} />
+          <div style={styles.welcomeTitle}>เข้าสู่ระบบ</div>
+          <div style={styles.welcomeSubtitle}>เพื่อเข้าใช้งานระบบ HandsUp</div>
+          <form onSubmit={handleLogin}>
+            <input
+              type="email"
+              placeholder="อีเมล"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              style={styles.input}
+              required
+            />
+            <input
+              type="password"
+              placeholder="รหัสผ่าน"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              style={styles.input}
+              required
+            />
+            <button type="submit" style={styles.button} disabled={loading}>
+              {loading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
+            </button>
+          </form>
+          <a href="/register" style={styles.link}>
+            ยังไม่มีบัญชี? สมัครสมาชิกที่นี่
+          </a>
+        </div>
+        
+        {modalMessage && (
+          <Modal 
+            message={modalMessage} 
+            onClose={() => setModalMessage('')}
+            type={modalType}
           />
-          <input
-            type="password"
-            placeholder="รหัสผ่าน"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            style={styles.input}
-            required
-          />
-          <button type="submit" style={styles.button} disabled={loading}>
-            {loading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
-          </button>
-        </form>
-        <a href="/register" style={styles.link}>
-          ยังไม่มีบัญชี? สมัครสมาชิกที่นี่
-        </a>
+        )}
       </div>
-      <Modal message={modalMessage} onClose={() => setModalMessage('')} />
-    </div>
-  )
+      
+      {/* Add animation styles */}
+      <style>
+        {`
+          @keyframes modalAppear {
+            from {
+              opacity: 0;
+              transform: translateY(-20px) scale(0.95);
+            }
+            to {
+              opacity: 1;
+              transform: translateY(0) scale(1);
+            }
+          }
+          
+          button:hover:not(:disabled) {
+            transform: translateY(-2px) !important;
+            box-shadow: 0 8px 25px rgba(0,0,0,.15) !important;
+          }
+        `}
+      </style>
+    </>
+  );
 }
