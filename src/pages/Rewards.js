@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import Navbar from '../components/Navbar'
 import supabase from '../supabaseClient'
+import shopImage from '../asset/shop.png'
 
 export default function Rewards() {
   const [rewards, setRewards] = useState([])
@@ -9,7 +10,7 @@ export default function Rewards() {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [rewardHistory, setRewardHistory] = useState([])
   const [redeemError, setRedeemError] = useState('')
-  const [showInsufficientPoints, setShowInsufficientPoints] = useState(false) // เพิ่ม state สำหรับแสดง popup
+  const [showInsufficientPoints, setShowInsufficientPoints] = useState(false)
 
   useEffect(() => {
     fetchRewards()
@@ -17,31 +18,54 @@ export default function Rewards() {
   }, [])
 
   const fetchRewards = async () => {
-    const { data } = await supabase.from('rewards').select('*')
-    setRewards(data || [])
+    try {
+      const { data, error } = await supabase.from('rewards').select('*')
+      if (error) {
+        console.error('Error fetching rewards:', error)
+      } else {
+        setRewards(data || [])
+      }
+    } catch (error) {
+      console.error('Unexpected error fetching rewards:', error)
+    }
   }
 
   const fetchUserPoints = async () => {
     const email = localStorage.getItem('user_email')
     if (!email) return
-    const { data, error } = await supabase
-      .from('users')
-      .select('points')
-      .eq('email', email)
-      .single()
-    if (error) return
-    setUserPoints(data.points)
+    try {
+      const { data, error } = await supabase
+        .from('users')
+        .select('points')
+        .eq('email', email)
+        .single()
+      if (error) {
+        console.error('Error fetching user points:', error)
+      } else if (data) {
+        setUserPoints(data.points)
+      }
+    } catch (error) {
+      console.error('Unexpected error fetching user points:', error)
+    }
   }
 
   const fetchRewardHistory = async () => {
     const email = localStorage.getItem('user_email')
     if (!email) return
-    const { data, error } = await supabase
-      .from('reward_history')
-      .select('reward_id, created_at, rewards(name)')
-      .eq('user_email', email)
-      .order('created_at', { ascending: false })
-    setRewardHistory(data || [])
+    try {
+      const { data, error } = await supabase
+        .from('reward_history')
+        .select('reward_id, created_at, rewards(name)')
+        .eq('user_email', email)
+        .order('created_at', { ascending: false })
+      if (error) {
+        console.error('Error fetching reward history:', error)
+      } else {
+        setRewardHistory(data || [])
+      }
+    } catch (error) {
+      console.error('Unexpected error fetching reward history:', error)
+    }
   }
 
   const handleOpenHistory = async () => {
@@ -51,31 +75,43 @@ export default function Rewards() {
 
   const handleRedeem = async (reward) => {
     setRedeemError('')
-    setShowInsufficientPoints(false) // Reset popup visibility
+    setShowInsufficientPoints(false)
     if (userPoints < reward.points_required) {
-      setShowInsufficientPoints(true) // แสดง popup แจ้งเตือนแต้มไม่พอ
+      setShowInsufficientPoints(true)
       return
     }
-    
+
     const email = localStorage.getItem('user_email')
 
-    await supabase.from('reward_history').insert({
-      user_email: email,
-      reward_id: reward.id,
-      created_at: new Date().toISOString()
-    })
-    
-    await supabase.from('users')
-      .update({ points: userPoints - reward.points_required })
-      .eq('email', email)
-    
-    await supabase.from('rewards')
-      .update({ quantity_available: reward.quantity_available - 1 })
-      .eq('id', reward.id)
-    
-    fetchRewards()
-    fetchUserPoints()
-    setRedeemError('แลกรางวัลสำเร็จ!')
+    try {
+      const { error: historyError } = await supabase
+        .from('reward_history')
+        .insert({
+          user_email: email,
+          reward_id: reward.id,
+          created_at: new Date().toISOString()
+        })
+      if (historyError) throw historyError
+
+      const { error: userError } = await supabase
+        .from('users')
+        .update({ points: userPoints - reward.points_required })
+        .eq('email', email)
+      if (userError) throw userError
+
+      const { error: rewardError } = await supabase
+        .from('rewards')
+        .update({ quantity_available: reward.quantity_available - 1 })
+        .eq('id', reward.id)
+      if (rewardError) throw rewardError
+
+      fetchRewards()
+      fetchUserPoints()
+      setRedeemError('แลกรางวัลสำเร็จ!')
+    } catch (error) {
+      console.error('Redemption failed:', error)
+      setRedeemError('การแลกรางวัลล้มเหลว กรุณาลองใหม่')
+    }
   }
 
   const categories = ['ทั้งหมด', 'อาหารและเครื่องดื่ม', 'การศึกษา', 'สินค้า']
@@ -86,95 +122,172 @@ export default function Rewards() {
   return (
     <>
       <Navbar />
-      <div style={styles.bg}>
-        <div style={styles.container}>
-          <div style={styles.headerBox}>
-            <div>
-              <h2 style={styles.title}>ร้านแลกรางวัล</h2>
-              <div style={styles.subtitle}>ใช้แต้มสะสมเพื่อแลกรางวัลดีๆจากระบบ</div>
+      <div style={styles.page}>
+        {/* Hero Banner - ปรับปรุงใหม่ */}
+        <div style={styles.heroBanner}>
+          <img 
+            src={shopImage} 
+            alt="Rewards" 
+            style={styles.bannerImage} 
+          />
+          <div style={styles.bannerContent}>
+            <div style={styles.bannerText}>
+              <h1 style={styles.bannerTitle}>ร้านแลกรางวัล</h1>
+              <p style={styles.bannerSubtitle}>ใช้แต้มสะสมเพื่อแลกรางวัลจากระบบ</p>
             </div>
-            <div style={styles.pointsBox}>
-              <span style={styles.star}>⭐</span>
-              <span style={styles.points}>{userPoints}</span>
-              <span style={styles.pointsLabel}>แต้ม</span>
+            <div style={styles.pointsContainer}>
+              <div style={styles.pointsBox}>
+                <span style={styles.starIcon}>★</span>
+                <div style={styles.pointsText}>
+                  <span style={styles.pointsNumber}>{userPoints.toLocaleString()}</span>
+                  <span style={styles.pointsLabel}>แต้ม</span>
+                </div>
+              </div>
             </div>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 16 }}>
+        </div>
+
+        <div style={styles.container}>
+          {/* History Button */}
+          <div style={styles.actionBar}>
             <button style={styles.historyBtn} onClick={handleOpenHistory}>
               ดูประวัติการแลกรางวัล
             </button>
           </div>
-          <div style={styles.filterBar}>
-            {categories.map(cat => (
-              <button
-                key={cat}
-                style={{
-                  ...styles.filterBtn,
-                  background: filter === cat ? '#1976d2' : '#fff',
-                  color: filter === cat ? '#fff' : '#1976d2'
-                }}
-                onClick={() => setFilter(cat)}
-              >
-                {cat}
-              </button>
-            ))}
+
+          {/* Filter Section */}
+          <div style={styles.filterSection}>
+            <div style={styles.filterBar}>
+              {categories.map(cat => (
+                <button
+                  key={cat}
+                  style={{
+                    ...styles.filterBtn,
+                    background: filter === cat ? '#1976d2' : '#fff',
+                    color: filter === cat ? '#fff' : '#1976d2',
+                    transform: filter === cat ? 'translateY(-2px)' : 'translateY(0)',
+                    boxShadow: filter === cat ? '0 8px 20px rgba(25, 118, 210, 0.3)' : '0 2px 8px rgba(60,72,88,0.08)'
+                  }}
+                  onClick={() => setFilter(cat)}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
           </div>
+
+          {/* Success/Error Messages */}
           {redeemError && (
-            <div style={{ color: redeemError === 'แลกรางวัลสำเร็จ!' ? 'green' : 'red', marginBottom: 16 }}>
+            <div style={{
+              ...styles.alertMessage,
+              background: redeemError === 'แลกรางวัลสำเร็จ!' ? '#e8f5e8' : '#ffebee',
+              color: redeemError === 'แลกรางวัลสำเร็จ!' ? '#2e7d32' : '#c62828',
+              borderLeft: `4px solid ${redeemError === 'แลกรางวัลสำเร็จ!' ? '#4caf50' : '#f44336'}`
+            }}>
               {redeemError}
             </div>
           )}
-          {showInsufficientPoints && ( // เพิ่มส่วนนี้เพื่อแสดง popup
-            <div style={styles.popup}>
-              <div style={styles.popupContent}>
-                <p style={styles.popupMessage}>แต้มของคุณไม่เพียงพอสำหรับแลกรางวัลนี้</p>
-                <button style={styles.popupCloseBtn} onClick={() => setShowInsufficientPoints(false)}>ปิด</button>
+
+          {/* Rewards Grid */}
+          <div style={styles.rewardsGrid}>
+            {filteredRewards.length === 0 && (
+              <div style={styles.emptyState}>
+                <h3 style={styles.emptyTitle}>ไม่มีรางวัลในหมวดนี้</h3>
+                <p style={styles.emptyDesc}>ลองเลือกหมวดหมู่อื่นดูนะ</p>
               </div>
-            </div>
-          )}
-          <div style={styles.grid}>
-            {filteredRewards.length === 0 && <p>ไม่มีข้อมูลรางวัล</p>}
+            )}
             {filteredRewards.map(r => (
-              <div key={r.id} style={styles.card}>
-                <div style={styles.cardBody}>
+              <div key={r.id} style={styles.rewardCard}>
+                <div style={styles.cardContent}>
                   <h3 style={styles.rewardName}>{r.name}</h3>
-                  <div style={styles.rewardDesc}>{r.description}</div>
-                  <div style={styles.rewardInfo}>
-                    <span style={styles.rewardPoints}>⭐ {r.points_required} แต้ม</span>
-                    <span style={styles.rewardQty}>เหลือ {r.quantity_available}</span>
+                  <p style={styles.rewardDesc}>{r.description}</p>
+                  <div style={styles.rewardMeta}>
+                    <div style={styles.pointsBadge}>
+                      <span style={styles.pointsIcon}>★</span>
+                      <span>{r.points_required.toLocaleString()} แต้ม</span>
+                    </div>
+                    <div style={styles.quantityBadge}>
+                      เหลือ {r.quantity_available}
+                    </div>
                   </div>
                 </div>
                 <button
-                  style={styles.redeemBtn}
+                  style={{
+                    ...styles.redeemButton,
+                    opacity: r.quantity_available <= 0 ? 0.6 : 1,
+                    cursor: r.quantity_available <= 0 ? 'not-allowed' : 'pointer'
+                  }}
                   onClick={() => handleRedeem(r)}
                   disabled={r.quantity_available <= 0}
                 >
-                  แลกรางวัล
+                  {r.quantity_available <= 0 ? 'หมดแล้ว' : 'แลกรางวัล'}
                 </button>
               </div>
             ))}
           </div>
         </div>
-        {/* Modal ประวัติการแลกรางวัล */}
+
+        {/* Insufficient Points Modal */}
+        {showInsufficientPoints && (
+          <div style={styles.modalOverlay}>
+            <div style={styles.modernModal}>
+              <div style={styles.modalHeader}>
+                <h3 style={styles.modalTitle}>แต้มไม่เพียงพอ</h3>
+                <button 
+                  style={styles.closeButton} 
+                  onClick={() => setShowInsufficientPoints(false)}
+                >
+                  ×
+                </button>
+              </div>
+              <div style={styles.modalBody}>
+                <p style={styles.modalMessage}>คุณต้องการแต้มเพิ่มเติมเพื่อแลกรางวัลนี้</p>
+              </div>
+              <div style={styles.modalFooter}>
+                <button 
+                  style={styles.modalButton} 
+                  onClick={() => setShowInsufficientPoints(false)}
+                >
+                  ตกลง
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* History Modal */}
         {historyOpen && (
-          <div style={styles.modalBg}>
-            <div style={styles.modalBox}>
-              <h3 style={{ marginBottom: 16 }}>ประวัติการแลกรางวัล</h3>
-              {rewardHistory.length === 0 ? (
-                <p>ไม่มีประวัติการแลกรางวัล</p>
-              ) : (
-                <ul>
-                  {rewardHistory.map((h, idx) => (
-                    <li key={idx} style={{ marginBottom: 10 }}>
-                      <b>{h.rewards?.name || '-'}</b> <br />
-                      วันที่แลก: {new Date(h.created_at).toLocaleString()}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <button style={styles.redeemBtn} onClick={() => setHistoryOpen(false)}>
-                ปิด
-              </button>
+          <div style={styles.modalOverlay}>
+            <div style={styles.modernModal}>
+              <div style={styles.modalHeader}>
+                <h3 style={styles.modalTitle}>ประวัติการแลกรางวัล</h3>
+                <button 
+                  style={styles.closeButton} 
+                  onClick={() => setHistoryOpen(false)}
+                >
+                  ×
+                </button>
+              </div>
+              <div style={styles.modalBody}>
+                {rewardHistory.length === 0 ? (
+                  <div style={styles.emptyHistory}>
+                    <p style={styles.emptyHistoryText}>ยังไม่มีประวัติการแลกรางวัล</p>
+                  </div>
+                ) : (
+                  <div style={styles.historyList}>
+                    {rewardHistory.map((h, idx) => (
+                      <div key={idx} style={styles.historyItem}>
+                        <div style={styles.historyItemContent}>
+                          <h4 style={styles.historyItemName}>{h.rewards?.name || '-'}</h4>
+                          <p style={styles.historyItemDate}>
+                            แลกเมื่อ: {new Date(h.created_at).toLocaleString('th-TH')}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -184,188 +297,360 @@ export default function Rewards() {
 }
 
 const styles = {
-  bg: {
+  page: {
     background: '#eaf2fd',
     minHeight: '100vh',
-    paddingBottom: '40px'
+    fontFamily: 'Inter, sans-serif'
   },
-  container: {
-    maxWidth: '1200px',
-    margin: '0 auto',
-    padding: '40px 20px',
+  
+  // Hero Banner - ปรับใหม่ให้รูปภาพเป็นองค์ประกอบหลัก
+  heroBanner: {
+    position: 'relative',
+    height: '220px',
+    overflow: 'hidden',
+    marginBottom: 32,
+    boxShadow: '0 8px 32px rgba(192, 83, 148, 0.2)',
+    borderRadius: '0 0 30px 30px', // ทำให้มุมโค้งเฉพาะด้านล่าง
   },
-  headerBox: {
+  bannerImage: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover',
+    objectPosition: 'center',
+    zIndex: 1
+  },
+  bannerContent: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     display: 'flex',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    background: '#fff',
-    borderRadius: '12px',
-    boxShadow: '0 2px 8px rgba(60,72,88,0.08)',
-    padding: '24px 32px',
-    marginBottom: '24px'
+    justifyContent: 'space-between',
+    padding: '0 40px',
+    zIndex: 2,
+    maxWidth: 1200,
+    margin: '0 auto',
+    background: 'linear-gradient(135deg, rgba(181, 131, 164, 0.2) 0%, rgba(196, 153, 180, 0.15) 100%)'
   },
-  title: {
-    fontSize: '28px',
+  bannerText: {
+    flex: 1
+  },
+  bannerTitle: {
+    fontSize: 36,
     fontWeight: 'bold',
-    color: '#1a237e',
-    marginBottom: '8px'
+    color: '#fff',
+    marginBottom: 8,
+    textShadow: '0 2px 4px rgba(0,0,0,0.5)',
+    lineHeight: 1.2
   },
-  subtitle: {
-    fontSize: '16px',
-    color: '#374151'
+  bannerSubtitle: {
+    fontSize: 18,
+    color: 'rgba(255,255,255,0.95)',
+    textShadow: '0 1px 2px rgba(0,0,0,0.3)'
+  },
+  pointsContainer: {
+    display: 'flex',
+    alignItems: 'center'
   },
   pointsBox: {
     display: 'flex',
     alignItems: 'center',
-    background: '#f7f9fb',
-    borderRadius: '8px',
-    padding: '8px 18px',
-    fontWeight: 'bold',
-    fontSize: '20px'
+    background: 'rgba(255,255,255,0.1)',
+    backdropFilter: 'blur(5px)',
+    border: '1px solid rgba(255,255,255,0.2)',
+    borderRadius: 16,
+    padding: '16px 24px',
+    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
   },
-  star: {
-    fontSize: '22px',
-    marginRight: '8px'
+  starIcon: {
+    fontSize: 28,
+    color: '#ffd700',
+    marginRight: 12,
+    textShadow: '0 2px 4px rgba(0,0,0,0.3)'
   },
-  points: {
-    color: '#1976d2',
-    fontWeight: 'bold',
-    fontSize: '22px',
-    marginRight: '6px'
-  },
-  pointsLabel: {
-    color: '#374151',
-    fontSize: '16px'
-  },
-  filterBar: {
-    display: 'flex',
-    gap: '12px',
-    margin: '24px 0'
-  },
-  filterBtn: {
-    padding: '8px 24px',
-    borderRadius: '8px',
-    border: '1px solid #1976d2',
-    background: '#fff',
-    color: '#1976d2',
-    fontWeight: 'bold',
-    fontSize: '16px',
-    cursor: 'pointer'
-  },
-  grid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-    gap: '28px'
-  },
-  card: {
-    background: '#fff',
-    borderRadius: '14px',
-    boxShadow: '0 4px 16px rgba(60,72,88,0.08)',
-    padding: '0 0 18px 0',
+  pointsText: {
     display: 'flex',
     flexDirection: 'column',
-    justifyContent: 'space-between',
-    minHeight: '220px'
+    alignItems: 'flex-start'
   },
-  cardBody: {
-    padding: '18px 18px 0 18px'
-  },
-  rewardName: {
-    fontSize: '20px',
+  pointsNumber: {
+    fontSize: 24,
     fontWeight: 'bold',
-    color: '#1976d2',
-    marginBottom: '8px'
-  },
-  rewardDesc: {
-    fontSize: '16px',
-    color: '#374151',
-    marginBottom: '12px'
-  },
-  rewardInfo: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    fontSize: '16px',
-    marginBottom: '8px'
-  },
-  rewardPoints: {
-    color: '#f9a825',
-    fontWeight: 'bold'
-  },
-  rewardQty: {
-    color: '#1976d2',
-    fontWeight: 'bold'
-  },
-  redeemBtn: {
-    margin: '0 18px',
-    background: '#1976d2',
     color: '#fff',
-    border: 'none',
-    borderRadius: '8px',
-    padding: '10px 0',
-    fontWeight: 'bold',
-    fontSize: '16px',
-    cursor: 'pointer'
+    lineHeight: 1
+  },
+  pointsLabel: {
+    fontSize: 14,
+    color: 'rgba(255,255,255,0.9)',
+    marginTop: 2
+  },
+
+  container: {
+    maxWidth: 1200,
+    margin: '0 auto',
+    padding: '0 20px'
+  },
+
+  // Action Bar
+  actionBar: {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    marginBottom: 24
   },
   historyBtn: {
     background: '#fff',
     color: '#1976d2',
-    border: '1px solid #1976d2',
-    borderRadius: '8px',
-    padding: '8px 20px',
-    fontWeight: 'bold',
-    fontSize: '16px',
-    cursor: 'pointer'
+    border: '2px solid #1976d2',
+    borderRadius: 12,
+    padding: '12px 24px',
+    fontWeight: '600',
+    fontSize: 16,
+    cursor: 'pointer',
+    transition: 'all 0.3s ease',
+    boxShadow: '0 2px 8px rgba(60,72,88,0.08)'
   },
-  modalBg: {
-    position: 'fixed',
-    top: 0, left: 0, width: '100vw', height: '100vh',
-    background: 'rgba(0,0,0,0.2)',
+
+  // Filter Section
+  filterSection: {
+    marginBottom: 32
+  },
+  filterBar: {
     display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 1000
+    gap: 12,
+    flexWrap: 'wrap',
+    justifyContent: 'center'
   },
-  modalBox: {
-    background: '#fff',
-    borderRadius: '14px',
-    boxShadow: '0 4px 24px rgba(60,72,88,0.12)',
-    padding: '32px 24px',
-    minWidth: '320px',
-    maxWidth: '90vw'
+  filterBtn: {
+    padding: '12px 24px',
+    borderRadius: 12,
+    border: '2px solid #1976d2',
+    fontWeight: '600',
+    fontSize: 16,
+    cursor: 'pointer',
+    transition: 'all 0.3s ease',
+    whiteSpace: 'nowrap'
   },
-  popup: {
-    position: 'fixed',
-    top: '50%',
-    left: '50%',
-    transform: 'translate(-50%, -50%)',
-    background: 'rgba(0,0,0,0.5)',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 1000
+
+  // Alert Message
+  alertMessage: {
+    padding: 16,
+    borderRadius: 12,
+    marginBottom: 24,
+    fontWeight: '500',
+    fontSize: 16,
+    boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
   },
-  popupContent: {
-    background: '#fff',
-    padding: '20px',
-    borderRadius: '10px',
-    boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
+
+  // Rewards Grid
+  rewardsGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+    gap: 24
+  },
+  emptyState: {
+    gridColumn: '1 / -1',
     textAlign: 'center',
-    maxWidth: '400px',
-    width: '100%'
+    padding: '60px 20px',
+    background: '#fff',
+    borderRadius: 16,
+    boxShadow: '0 4px 16px rgba(60,72,88,0.08)'
   },
-  popupMessage: {
-    fontSize: '18px',
-    color: '#d32f2f',
-    marginBottom: '20px'
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#374151',
+    marginBottom: 8
   },
-  popupCloseBtn: {
+  emptyDesc: {
+    fontSize: 16,
+    color: '#6b7280'
+  },
+
+  // Reward Card
+  rewardCard: {
+    background: '#fff',
+    borderRadius: 16,
+    overflow: 'hidden',
+    boxShadow: '0 4px 16px rgba(60,72,88,0.08)',
+    transition: 'all 0.3s ease',
+    border: '1px solid rgba(0,0,0,0.05)'
+  },
+  cardContent: {
+    padding: 24
+  },
+  rewardName: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#1976d2',
+    marginBottom: 12,
+    lineHeight: 1.3
+  },
+  rewardDesc: {
+    fontSize: 16,
+    color: '#374151',
+    marginBottom: 16,
+    lineHeight: 1.5
+  },
+  rewardMeta: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8
+  },
+  pointsBadge: {
+    display: 'flex',
+    alignItems: 'center',
+    background: '#fff3cd',
+    color: '#856404',
+    padding: '6px 12px',
+    borderRadius: 8,
+    fontSize: 14,
+    fontWeight: 'bold',
+    border: '1px solid #ffeaa7'
+  },
+  pointsIcon: {
+    color: '#f9a825',
+    marginRight: 6
+  },
+  quantityBadge: {
+    background: '#e3f2fd',
+    color: '#1976d2',
+    padding: '6px 12px',
+    borderRadius: 8,
+    fontSize: 14,
+    fontWeight: '600',
+    border: '1px solid #bbdefb'
+  },
+  redeemButton: {
+    width: '100%',
     background: '#1976d2',
     color: '#fff',
     border: 'none',
-    borderRadius: '8px',
-    padding: '10px 20px',
+    padding: '16px 0',
+    fontSize: 16,
+    fontWeight: 'bold',
     cursor: 'pointer',
-    fontWeight: 'bold'
+    transition: 'all 0.3s ease'
   },
+
+  // Modern Modal
+  modalOverlay: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    background: 'rgba(0,0,0,0.5)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1000,
+    backdropFilter: 'blur(2px)'
+  },
+  modernModal: {
+    background: '#fff',
+    borderRadius: 16,
+    overflow: 'hidden',
+    boxShadow: '0 20px 40px rgba(0,0,0,0.2)',
+    maxWidth: 600,
+    width: '90%',
+    maxHeight: '80vh'
+  },
+  modalHeader: {
+    background: 'linear-gradient(135deg, #0076bf 0%, #1976d2 100%)',
+    padding: '20px 24px',
+    color: '#fff',
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center'
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    margin: 0
+  },
+  closeButton: {
+    background: 'none',
+    border: 'none',
+    color: '#fff',
+    fontSize: 24,
+    cursor: 'pointer',
+    width: 32,
+    height: 32,
+    borderRadius: '50%',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    transition: 'background 0.2s'
+  },
+  modalBody: {
+    padding: 24,
+    maxHeight: 400,
+    overflowY: 'auto'
+  },
+  modalMessage: {
+    fontSize: 16,
+    color: '#374151',
+    lineHeight: 1.5,
+    margin: 0
+  },
+  modalFooter: {
+    padding: '16px 24px 24px',
+    display: 'flex',
+    justifyContent: 'flex-end'
+  },
+  modalButton: {
+    background: '#1976d2',
+    color: '#fff',
+    border: 'none',
+    borderRadius: 8,
+    padding: '12px 24px',
+    fontSize: 16,
+    fontWeight: 'bold',
+    cursor: 'pointer'
+  },
+
+  // History Styles
+  emptyHistory: {
+    textAlign: 'center',
+    padding: '40px 20px',
+    color: '#6b7280'
+  },
+  emptyHistoryText: {
+    fontSize: 16,
+    margin: 0
+  },
+  historyList: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 16
+  },
+  historyItem: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: 16,
+    padding: 16,
+    background: '#f8fafc',
+    borderRadius: 12,
+    border: '1px solid #e2e8f0'
+  },
+  historyItemContent: {
+    flex: 1
+  },
+  historyItemName: {
+    fontSize: 16,
+    fontWeight: 'bold',
+    color: '#1976d2',
+    margin: '0 0 4px 0'
+  },
+  historyItemDate: {
+    fontSize: 14,
+    color: '#6b7280',
+    margin: 0
+  }
 }

@@ -16,6 +16,7 @@ export default function Home() {
   const [reportStatus, setReportStatus] = useState('');
   const [openMenuTaskId, setOpenMenuTaskId] = useState(null);
   const [isUserAdmin, setIsUserAdmin] = useState(false); // สถานะใหม่เพื่อตรวจสอบสิทธิ์
+  const [checkingVerification, setCheckingVerification] = useState(true); // เพิ่มสถานะเช็คการยืนยัน
 
   const fetchTasks = async () => {
     try {
@@ -39,20 +40,60 @@ export default function Home() {
     }
   };
 
+  // ฟังก์ชันตรวจสอบสถานะการยืนยันตัวตนจากฐานข้อมูล
+  const checkVerificationStatus = async () => {
+    try {
+      setCheckingVerification(true);
+      
+      // ดึงข้อมูล session ของผู้ใช้ปัจจุบัน
+      const { data: sessionData, error: sessionError } = await supabase.auth.getUser();
+      
+      if (sessionError || !sessionData?.user) {
+        console.error('Session error:', sessionError);
+        setShowPopup(false); // หากไม่มี session ไม่แสดง popup
+        setCheckingVerification(false);
+        return;
+      }
+
+      const userId = sessionData.user.id;
+
+      // ค้นหาข้อมูลผู้ใช้ในฐานข้อมูลเพื่อเช็คสถานะการยืนยัน
+      const { data: userData, error: userError } = await supabase
+        .from('users')
+        .select('is_verified')
+        .eq('auth_id', userId)
+        .single();
+
+      if (userError) {
+        console.error('Error checking verification status:', userError);
+        // หากไม่พบข้อมูลผู้ใช้ ให้แสดง popup เพื่อยืนยันตัวตน
+        setShowPopup(true);
+      } else {
+        // หากพบข้อมูลผู้ใช้แล้ว เช็คว่ายืนยันตัวตนแล้วหรือยัง
+        setShowPopup(!userData.is_verified);
+      }
+      
+      setCheckingVerification(false);
+    } catch (error) {
+      console.error('Unexpected error checking verification:', error);
+      setShowPopup(true); // หากเกิดข้อผิดพลาด ให้แสดง popup เพื่อความปลอดภัย
+      setCheckingVerification(false);
+    }
+  };
+
   useEffect(() => {
     // ตั้งค่า listener สำหรับการเปลี่ยนแปลงสถานะการล็อกอิน
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       // ตรวจสอบสิทธิ์ของผู้ใช้ทันทีเมื่อสถานะเปลี่ยน
       if (session) {
         setIsUserAdmin(ADMIN_EMAILS.includes(session.user.email));
+        // เมื่อมี session แล้วให้เช็คสถานะการยืนยันตัวตน
+        checkVerificationStatus();
       } else {
         setIsUserAdmin(false);
+        setShowPopup(false); // หากไม่มี session ไม่แสดง popup
       }
     });
-
-    // ดึงภารกิจเมื่อหน้าโหลดและตรวจสอบสถานะการยืนยันตัวตน
-    const isVerified = localStorage.getItem('citizen_verified') === 'true';
-    if (!isVerified) setShowPopup(true);
 
     fetchTasks();
 
@@ -147,7 +188,7 @@ export default function Home() {
     const finalReporterId = reporterUserData.id;
 
     // 4. ไม่ต้องค้นหาผู้ที่ถูกรายงานซ้ำ เพราะเราได้ creator_id มาแล้ว
-    //    ซึ่งค่านี้เป็น ID จากตาราง users อยู่แล้ว
+    //    ซึ่งค่านี้เป็น ID จากตาราง users อยู่แล้ว
     const finalReportedUserId = reportedUserIdFromTask;
 
     // 5. แทรกข้อมูลการรายงานลงในตาราง reports
@@ -176,144 +217,224 @@ export default function Home() {
         window.location.href = '/';
       }} />
 
-      <div style={styles.container}>
-        <h1 style={styles.title}>Welcome to HandsUp</h1>
+      <div style={styles.bg}>
+        <div style={styles.container}>
+          <h1 style={styles.title}>Welcome to HandsUp</h1>
 
-        {loading ? (
-          <p style={{ color: '#64748b' }}>กำลังโหลดภารกิจ...</p>
-        ) : tasks.length === 0 ? (
-          <p style={{ color: '#64748b' }}>ยังไม่มีภารกิจ</p>
-        ) : (
-          <div style={styles.grid}>
-            {tasks.map(task => {
-              const imgs = toArray(task.image_urls);
-              const urgency = (task.urgency || 'ไม่ด่วน').trim();
-              return (
-                <div key={task.id} style={styles.card}>
-                  <div style={styles.cardDotWrap}>
-                    {!isUserAdmin && (
-                      <button
-                        type="button"
-                        style={styles.dotBtn}
-                        onClick={() => setOpenMenuTaskId(openMenuTaskId === task.id ? null : task.id)}
-                      >
-                        <span style={{ fontSize: 22, color: '#b91c1c' }}>⋯</span>
-                      </button>
-                    )}
-                    {openMenuTaskId === task.id && (
-                      <div style={styles.menuPopup}>
+          {loading ? (
+            <p style={{ color: '#64748b' }}>กำลังโหลดภารกิจ...</p>
+          ) : tasks.length === 0 ? (
+            <p style={{ color: '#64748b' }}>ยังไม่มีภารกิจ</p>
+          ) : (
+            <div style={styles.grid}>
+              {tasks.map(task => {
+                const imgs = toArray(task.image_urls);
+                const urgency = (task.urgency || 'ไม่ด่วน').trim();
+                return (
+                  <div key={task.id} style={styles.card}>
+                    <div style={styles.cardDotWrap}>
+                      {!isUserAdmin && (
                         <button
-                          style={styles.reportMenuBtn}
-                          onClick={() => {
-                            setOpenMenuTaskId(null)
-                            handleOpenReport(task.id)
-                          }}
+                          type="button"
+                          style={styles.dotBtn}
+                          onClick={() => setOpenMenuTaskId(openMenuTaskId === task.id ? null : task.id)}
                         >
-                          รายงานปัญหา
+                          <span style={{ fontSize: 22, color: '#b91c1c' }}>⋯</span>
                         </button>
-                      </div>
-                    )}
-                  </div>
-
-                  <div style={styles.statusRow}>
-                    <span style={{ ...styles.badge, background: '#E7F1FF', color: '#1D4ED8' }}>เปิดรับสมัคร</span>
-                    <span
-                      style={{
-                        ...styles.badge,
-                        background: urgency === 'ด่วน' ? '#FEE2E2' : urgency === 'ปานกลาง' ? '#FEF3C7' : '#DCFCE7',
-                        color: urgency === 'ด่วน' ? '#B91C1C' : urgency === 'ปานกลาง' ? '#92400E' : '#166534'
-                      }}
-                    >
-                      {urgency}
-                    </span>
-                  </div>
-
-                  <div style={styles.imageWrap}>
-                    {imgs.length === 0 ? (
-                      <div style={styles.imagePlaceholder}>🖼️</div>
-                    ) : (
-                      <div style={{
-                        display: 'grid',
-                        gridTemplateColumns: imgs.length > 1 ? '1fr 1fr' : '1fr',
-                        gap: 8
-                      }}>
-                        {imgs.slice(0, 4).map((src, i) => (
-                          <div key={i} style={{ position: 'relative' }}>
-                            <img src={src} alt="" style={styles.image} />
-                            {i === 3 && imgs.length > 4 && (
-                              <div style={styles.moreOverlay}>+{imgs.length - 3}</div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <h3 style={styles.cardTitle}>{task.title}</h3>
-                  <p style={styles.cardDesc}>
-                    {task.description?.length > 140 ? task.description.slice(0, 140) + '…' : task.description}
-                  </p>
-
-                  <div style={styles.tagsRow}>
-                    {task.category && <span style={styles.tag}>#{task.category}</span>}
-                    {task.faculty && <span style={styles.tag}>#{task.faculty}</span>}
-                    {Array.isArray(task.tags)
-                      ? task.tags.slice(0, 3).map((t, i) => (<span key={i} style={styles.tag}>#{t}</span>))
-                      : (typeof task.tags === 'string' && task.tags.split(',').slice(0, 3).map((t, i) => (<span key={i} style={styles.tag}>#{t.trim()}</span>)))
-                    }
-                  </div>
-
-                  <div style={styles.metaRow}>
-                    <div style={styles.metaItem}>
-                      <span style={styles.metaDot} /> สิ้นสุด <strong>{formatDate(task.deadline)}</strong>
+                      )}
+                      {openMenuTaskId === task.id && (
+                        <div style={styles.menuPopup}>
+                          <button
+                            style={styles.reportMenuBtn}
+                            onClick={() => {
+                              setOpenMenuTaskId(null)
+                              handleOpenReport(task.id)
+                            }}
+                            onMouseEnter={(e) => {
+                              e.target.style.background = '#fef2f2';
+                              e.target.style.color = '#dc2626';
+                            }}
+                            onMouseLeave={(e) => {
+                              e.target.style.background = 'none';
+                              e.target.style.color = '#dc2626';
+                            }}
+                          >
+                            <span>⚠️</span>
+                            รายงานปัญหา
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    <div style={styles.metaItem}>
-                      <span style={styles.metaDot} /> แต้ม <strong>{task.reward_points || 0}</strong>
+
+                    <div style={styles.statusRow}>
+                      <span style={{ ...styles.badge, background: '#E7F1FF', color: '#1D4ED8' }}>เปิดรับสมัคร</span>
+                      <span
+                        style={{
+                          ...styles.badge,
+                          background: urgency === 'ด่วน' ? '#FEE2E2' : urgency === 'ปานกลาง' ? '#FEF3C7' : '#DCFCE7',
+                          color: urgency === 'ด่วน' ? '#B91C1C' : urgency === 'ปานกลาง' ? '#92400E' : '#166534'
+                        }}
+                      >
+                        {urgency}
+                      </span>
+                    </div>
+
+                    <div style={styles.imageWrap}>
+                      {imgs.length === 0 ? (
+                        <div style={styles.imagePlaceholder}>🖼️</div>
+                      ) : (
+                        <div style={{
+                          display: 'grid',
+                          gridTemplateColumns: imgs.length > 1 ? '1fr 1fr' : '1fr',
+                          gap: 8
+                        }}>
+                          {imgs.slice(0, 4).map((src, i) => (
+                            <div key={i} style={{ position: 'relative' }}>
+                              <img src={src} alt="" style={styles.image} />
+                              {i === 3 && imgs.length > 4 && (
+                                <div style={styles.moreOverlay}>+{imgs.length - 3}</div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <h3 style={styles.cardTitle}>{task.title}</h3>
+                    <p style={styles.cardDesc}>
+                      {task.description?.length > 140 ? task.description.slice(0, 140) + '…' : task.description}
+                    </p>
+
+                    <div style={styles.tagsRow}>
+                      {task.category && <span style={styles.tag}>#{task.category}</span>}
+                      {task.faculty && <span style={styles.tag}>#{task.faculty}</span>}
+                      {Array.isArray(task.tags)
+                        ? task.tags.slice(0, 3).map((t, i) => (<span key={i} style={styles.tag}>#{t}</span>))
+                        : (typeof task.tags === 'string' && task.tags.split(',').slice(0, 3).map((t, i) => (<span key={i} style={styles.tag}>#{t.trim()}</span>)))
+                      }
+                    </div>
+
+                    <div style={styles.metaRow}>
+                      <div style={styles.metaItem}>
+                        <span style={styles.metaDot} /> สิ้นสุด <strong>{formatDate(task.deadline)}</strong>
+                      </div>
+                      <div style={styles.metaItem}>
+                        <span style={styles.metaDot} /> แต้ม <strong>{task.reward_points || 0}</strong>
+                      </div>
+                    </div>
+
+                    <div style={styles.btnRow}>
+                      <button type="button" style={styles.secondaryBtn}>ดูรายละเอียด</button>
+                      <button type="button" style={styles.primaryBtn}>รับภารกิจ</button>
                     </div>
                   </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
-                  <div style={styles.btnRow}>
-                    <button type="button" style={styles.secondaryBtn}>ดูรายละเอียด</button>
-                    <button type="button" style={styles.primaryBtn}>รับภารกิจ</button>
-                  </div>
+        {showReportModal && (
+          <div style={styles.popupOverlay}>
+            <div style={{...styles.popup, maxWidth: '420px', padding: '32px 28px'}}>
+              <div style={{display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px'}}>
+                <span style={{fontSize: '24px'}}>⚠️</span>
+                <h2 style={{margin: 0, fontSize: '20px', fontWeight: '700', color: '#0f172a'}}>รายงานปัญหาเกี่ยวกับภารกิจ</h2>
+              </div>
+              <textarea
+                style={{ 
+                  width: '100%', 
+                  minHeight: 80, 
+                  marginBottom: 20, 
+                  borderRadius: 12, 
+                  border: '2px solid #e2e8f0', 
+                  padding: '12px 16px',
+                  fontSize: '14px',
+                  fontFamily: 'Inter, sans-serif',
+                  resize: 'vertical',
+                  outline: 'none',
+                  transition: 'border-color 0.2s ease',
+                  boxSizing: 'border-box'
+                }}
+                placeholder="กรุณาอธิบายปัญหาที่พบ (เช่น เนื้อหาไม่เหมาะสม, ข้อมูลผิดพลาด, หรือละเมิดกฎระเบียบ)"
+                value={reportReason}
+                onChange={e => setReportReason(e.target.value)}
+                onFocus={e => e.target.style.borderColor = '#3b82f6'}
+                onBlur={e => e.target.style.borderColor = '#e2e8f0'}
+              />
+              <div style={{display: 'flex', gap: '12px', justifyContent: 'flex-end'}}>
+                <button 
+                  style={{
+                    ...styles.closeButton,
+                    background: '#f1f5f9',
+                    color: '#475569',
+                    border: '1px solid #e2e8f0',
+                    borderRadius: '10px',
+                    padding: '10px 20px',
+                    fontWeight: '600',
+                    fontSize: '14px'
+                  }} 
+                  onClick={() => setShowReportModal(false)}
+                >
+                  ยกเลิก
+                </button>
+                <button 
+                  style={{
+                    ...styles.button,
+                    background: '#dc2626',
+                    borderRadius: '10px',
+                    padding: '10px 24px',
+                    fontWeight: '600',
+                    fontSize: '14px',
+                    boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                  }} 
+                  onClick={handleSubmitReport}
+                >
+                  ส่งรายงาน
+                </button>
+              </div>
+              {reportStatus && (
+                <div style={{ 
+                  color: reportStatus === 'ส่งรายงานสำเร็จ' ? '#16a34a' : '#dc2626', 
+                  marginTop: 16,
+                  padding: '12px 16px',
+                  background: reportStatus === 'ส่งรายงานสำเร็จ' ? '#f0fdf4' : '#fef2f2',
+                  borderRadius: '8px',
+                  fontSize: '14px',
+                  fontWeight: '500',
+                  textAlign: 'center'
+                }}>
+                  {reportStatus}
                 </div>
-              );
-            })}
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* แสดง popup เฉพาะเมื่อไม่ได้กำลังเช็คสถานะและต้องการยืนยันตัวตน */}
+        {showPopup && !checkingVerification && (
+          <div style={styles.popupOverlay}>
+            <div style={styles.popup}>
+              <h2>กรุณายืนยันตัวตนด้วยบัตรประชาชน</h2>
+              <p style={{fontSize: '14px', color: '#6b7280', margin: '10px 0 20px 0'}}>
+                เพื่อความปลอดภัยของระบบ กรุณายืนยันตัวตนก่อนใช้งาน
+              </p>
+              <button style={styles.button} onClick={handleVerify}>ยืนยันตัวตน</button>
+              <button style={styles.closeButton} onClick={handleClose}>ใช้งานต่อ</button>
+            </div>
           </div>
         )}
       </div>
-
-      {showReportModal && (
-        <div style={styles.popupOverlay}>
-          <div style={styles.popup}>
-            <h2>รายงานปัญหาเกี่ยวกับภารกิจ</h2>
-            <textarea
-              style={{ width: '100%', minHeight: 60, marginBottom: 12, borderRadius: 6, border: '1px solid #ddd', padding: 8 }}
-              placeholder="กรุณาอธิบายปัญหา"
-              value={reportReason}
-              onChange={e => setReportReason(e.target.value)}
-            />
-            <button style={styles.button} onClick={handleSubmitReport}>ส่งรายงาน</button>
-            <button style={styles.closeButton} onClick={() => setShowReportModal(false)}>ปิด</button>
-            {reportStatus && <div style={{ color: reportStatus === 'ส่งรายงานสำเร็จ' ? 'green' : 'red', marginTop: 8 }}>{reportStatus}</div>}
-          </div>
-        </div>
-      )}
-
-      {showPopup && (
-        <div style={styles.popupOverlay}>
-          <div style={styles.popup}>
-            <h2>กรุณายืนยันตัวตนด้วยบัตรประชาชน</h2>
-            <button style={styles.button} onClick={handleVerify}>ยืนยันตัวตน</button>
-            <button style={styles.closeButton} onClick={handleClose}>ปิด</button>
-          </div>
-        </div>
-      )}
     </>
   );
 }
 
 const styles = {
+  bg: {
+    background: '#eaf2fd',
+    minHeight: '100vh',
+    paddingBottom: '40px'
+  },
   container: {
     padding: '24px',
     fontFamily: 'Inter, sans-serif',
@@ -424,30 +545,34 @@ const styles = {
   },
   menuPopup: {
     position: 'absolute',
-    top: 36,
+    top: 40,
     right: 0,
     background: '#fff',
-    border: '1px solid #fee2e2',
-    borderRadius: 8,
-    boxShadow: '0 4px 16px rgba(220,38,38,0.12)',
+    border: '1px solid #e2e8f0',
+    borderRadius: 12,
+    boxShadow: '0 8px 32px rgba(2, 6, 23, 0.12)',
     zIndex: 10,
-    minWidth: 120,
-    padding: '8px 0',
+    minWidth: 140,
+    padding: '8px',
     display: 'flex',
     flexDirection: 'column',
+    backdropFilter: 'blur(8px)',
   },
   reportMenuBtn: {
     background: 'none',
     border: 'none',
-    color: '#b91c1c',
-    fontWeight: 'bold',
-    padding: '10px 18px',
+    color: '#dc2626',
+    fontWeight: '600',
+    padding: '12px 16px',
     textAlign: 'left',
     cursor: 'pointer',
-    fontSize: '15px',
-    borderRadius: 6,
-    transition: 'background 0.15s',
-    outline: 'none'
+    fontSize: '14px',
+    borderRadius: '8px',
+    transition: 'all 0.2s ease',
+    outline: 'none',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px'
   },
   reportMenuBtnHover: {
     background: '#fda4a4',
