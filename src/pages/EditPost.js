@@ -191,20 +191,9 @@ const validateForm = () => {
   setLoading(false);
 };
 
- const handleCancel = () => {
-    setFormData(prev => ({
-      title: '',
-      description: '',
-      category: '',
-      faculty: '',
-      reward_points: '',
-      deadline: '',
-      urgency: 'ไม่ด่วน',
-      creator_id: prev.creator_id,
-      posted_by: prev.posted_by
-    }));
-    removeImage();
-  };
+const handleCancel = () => {
+  navigate('/home'); 
+};
 
 
   return (
