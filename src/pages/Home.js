@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
+import { useNavigate } from 'react-router-dom';
 
 // กำหนดอีเมลของผู้ดูแลระบบที่ได้รับอนุญาต
 // ใช้รายการเดียวกันกับใน AdminReport.js
 const ADMIN_EMAILS = ['admin@g.com'];
 
 export default function Home() {
+  const navigate = useNavigate(); // ประกาศ useNavigate ที่นี่
   const [showPopup, setShowPopup] = useState(false);
   const [tasks, setTasks] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -14,31 +16,30 @@ export default function Home() {
   const [reportReason, setReportReason] = useState('');
   const [reportTaskId, setReportTaskId] = useState(null);
   const [reportStatus, setReportStatus] = useState('');
-  const [openMenuTaskId, setOpenMenuTaskId] = useState(null);
+  const [openMenuTaskId, setOpenMenuTaskId] = useState(null); // เปิดเมนูสำหรับ task ที่ถูกเลือก
   const [isUserAdmin, setIsUserAdmin] = useState(false); // สถานะใหม่เพื่อตรวจสอบสิทธิ์
   const [checkingVerification, setCheckingVerification] = useState(true); // เพิ่มสถานะเช็คการยืนยัน
 
   const fetchTasks = async () => {
-    try {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('tasks')
-        .select('*')
-        .order('created_at', { ascending: false });
+  try {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from('tasks')
+      .select('*')
+      .order('created_at', { ascending: false });
 
-      if (error) {
-        console.error('Error fetching tasks:', error);
-        setLoading(false);
-        return;
-      }
-
-      setTasks(data || []);
+    if (error) {
+      console.error('Error fetching tasks:', error);
       setLoading(false);
-    } catch (error) {
-      console.error('Unexpected error fetching tasks:', error);
-      setLoading(false);
+      return;
     }
-  };
+    setTasks(data || []);  // ตั้งค่าโพสต์ที่ดึงมาใหม่
+    setLoading(false);
+  } catch (error) {
+    console.error('Unexpected error fetching tasks:', error);
+    setLoading(false);
+  }
+};
 
   // ฟังก์ชันตรวจสอบสถานะการยืนยันตัวตนจากฐานข้อมูล
   const checkVerificationStatus = async () => {
@@ -95,20 +96,60 @@ export default function Home() {
       }
     });
 
-    fetchTasks();
+   fetchTasks(); // ใช้ fetchTasks แทน fetchPosts
 
-    const channel = supabase
-      .channel('tasks-realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks' }, () => {
-        fetchTasks();
-      })
-      .subscribe();
-    
-    return () => {
-      supabase.removeChannel(channel);
-      subscription.unsubscribe();
-    };
-  }, []);
+   const channel = supabase
+    .channel('tasks-realtime')
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'tasks' }, (payload) => {
+      // เมื่อมีการลบข้อมูลในฐานข้อมูล
+      setTasks(prevTasks => prevTasks.filter(task => task.id !== payload.old.id)); // อัปเดต state โดยการลบโพสต์
+    })
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);  // ปิดการเชื่อมต่อเมื่อไม่ใช้
+  };
+}, []);
+
+   // ฟังก์ชันแก้ไขโพสต์
+  const handleEdit = (taskId) => {
+    navigate(`/editpost/${taskId}`); // ไปหน้าแก้ไขโพสต์
+  };
+
+  // ฟังก์ชันลบโพสต์
+const handleDeletePost = async (postId) => {
+  try {
+    setLoading(true);  // ตั้งค่าให้แสดงสถานะกำลังโหลด
+
+    // ลบโพสต์จาก Supabase
+    const { error } = await supabase
+      .from('tasks')
+      .delete()
+      .eq('id', postId);  // ใช้ ID ของโพสต์ที่ต้องการลบ
+
+    if (error) {
+      console.error('Error deleting post from Supabase:', error);
+      alert('เกิดข้อผิดพลาดในการลบโพสต์');
+      setLoading(false);
+      return;
+    }
+
+    // ถ้าลบสำเร็จ ให้ลบโพสต์จาก UI ด้วยการกรองโพสต์ที่มี ID ตรงกับโพสต์ที่ถูกลบ
+    setTasks(prevTasks => prevTasks.filter(task => task.id !== postId));
+
+    alert('โพสต์ถูกลบสำเร็จ');
+  } catch (err) {
+    console.error('Unexpected error during delete:', err);
+    alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
+  } finally {
+    setLoading(false);  // ปิดสถานะกำลังโหลด
+  }
+};
+
+const handleOpenMenu = (taskId) => {
+  setOpenMenuTaskId(openMenuTaskId === taskId ? null : taskId);  // ถ้ากดเมนูซ้ำให้ปิด
+};
+
 
   const handleVerify = () => { window.location.href = '/verify'; };
   const handleClose = () => { setShowPopup(false); };
@@ -237,35 +278,58 @@ export default function Home() {
                         <button
                           type="button"
                           style={styles.dotBtn}
-                          onClick={() => setOpenMenuTaskId(openMenuTaskId === task.id ? null : task.id)}
+                         onClick={() => handleOpenMenu(task.id)}  // ใช้ handleOpenMenu แทน setOpenMenuTaskId
                         >
                           <span style={{ fontSize: 22, color: '#b91c1c' }}>⋯</span>
                         </button>
                       )}
-                      {openMenuTaskId === task.id && (
+                     {openMenuTaskId === task.id && (
                         <div style={styles.menuPopup}>
-                          <button
-                            style={styles.reportMenuBtn}
-                            onClick={() => {
-                              setOpenMenuTaskId(null)
-                              handleOpenReport(task.id)
-                            }}
-                            onMouseEnter={(e) => {
-                              e.target.style.background = '#fef2f2';
-                              e.target.style.color = '#dc2626';
-                            }}
-                            onMouseLeave={(e) => {
-                              e.target.style.background = 'none';
-                              e.target.style.color = '#dc2626';
-                            }}
-                          >
-                            <span>⚠️</span>
-                            รายงานปัญหา
-                          </button>
-                        </div>
-                      )}
-                    </div>
+          <button
+            style={styles.reportMenuBtn}
+            onClick={() => {
+              setOpenMenuTaskId(null);
+              handleDeletePost(task.id);  // ลบโพสต์
+            }}
+          >
+            <span>🗑️</span>
+            ลบโพสต์
+          </button>
 
+                    {/* ปุ่ม "แก้ไข" */}
+                    <button
+                      style={styles.reportMenuBtn}
+                      onClick={() => {
+                        setOpenMenuTaskId(null);
+                        handleEdit(task.id); // ฟังก์ชันแก้ไข
+                      }}
+                    >
+                    <span>✏️</span>
+                      แก้ไข
+                    </button>
+
+                     {/* ปุ่ม "รายงานปัญหา" */}
+                    <button
+                      style={styles.reportMenuBtn}
+                      onClick={() => {
+                        setOpenMenuTaskId(null);
+                        handleOpenReport(task.id); // ฟังก์ชันรายงานปัญหา
+                      }}
+                      onMouseEnter={(e) => {
+                        e.target.style.background = '#fef2f2';
+                        e.target.style.color = '#dc2626';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.target.style.background = 'none';
+                        e.target.style.color = '#dc2626';
+                      }}
+                    >
+                      <span>⚠️</span>
+                      รายงานปัญหา
+                    </button>
+                  </div>
+                )}
+              </div>
                     <div style={styles.statusRow}>
                       <span style={{ ...styles.badge, background: '#E7F1FF', color: '#1D4ED8' }}>เปิดรับสมัคร</span>
                       <span
@@ -597,4 +661,4 @@ const styles = {
     padding: '10px 20px', borderRadius: '5px', margin: '10px',
     cursor: 'pointer', fontSize: '16px',
   },
-};
+}; 

@@ -12,6 +12,7 @@ import AdminLayout from './components/AdminLayout';
 import AdminHome from './pages/AdminHome';
 import AdminRewards from './pages/AdminRewards';
 import AdminReport from './pages/AdminReport';
+import EditPost from './pages/EditPost';  // เพิ่มการนำเข้า EditPost
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/post-task" element={<PostTask />} />
         <Route path="/verify" element={<VerifyCitizen />} />
+        <Route path="/editpost/:id" element={<EditPost />} />
 
         {/* Routes สำหรับ Admin Login */}
         <Route path="/Admin" element={<AdminLogin />} />
