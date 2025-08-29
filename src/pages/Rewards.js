@@ -19,16 +19,16 @@ export default function Rewards() {
 
   const fetchRewards = async () => {
     try {
-      const { data, error } = await supabase.from('rewards').select('*')
+      const { data, error } = await supabase.from('rewards').select('*, category');
       if (error) {
-        console.error('Error fetching rewards:', error)
+        console.error('Error fetching rewards:', error);
       } else {
-        setRewards(data || [])
+        setRewards(data || []);
       }
     } catch (error) {
-      console.error('Unexpected error fetching rewards:', error)
+      console.error('Unexpected error fetching rewards:', error);
     }
-  }
+  };
 
   const fetchUserPoints = async () => {
     const email = localStorage.getItem('user_email')
@@ -125,10 +125,10 @@ export default function Rewards() {
       <div style={styles.page}>
         {/* Hero Banner - ปรับปรุงใหม่ */}
         <div style={styles.heroBanner}>
-          <img 
-            src={shopImage} 
-            alt="Rewards" 
-            style={styles.bannerImage} 
+          <img
+            src={shopImage}
+            alt="Rewards"
+            style={styles.bannerImage}
           />
           <div style={styles.bannerContent}>
             <div style={styles.bannerText}>
@@ -198,17 +198,23 @@ export default function Rewards() {
             )}
             {filteredRewards.map(r => (
               <div key={r.id} style={styles.rewardCard}>
+                {r.image_url && (
+                  <img
+                    src={`https://plbzttdamhkttwbpwknu.supabase.co/storage/v1/object/public/images/${r.image_url}`}
+                    alt={r.name}
+                    style={styles.rewardImage}
+                  />
+                )}
                 <div style={styles.cardContent}>
                   <h3 style={styles.rewardName}>{r.name}</h3>
                   <p style={styles.rewardDesc}>{r.description}</p>
                   <div style={styles.rewardMeta}>
                     <div style={styles.pointsBadge}>
                       <span style={styles.pointsIcon}>★</span>
-                      <span>{r.points_required.toLocaleString()} แต้ม</span>
+                      {r.points_required.toLocaleString()} แต้ม
                     </div>
-                    <div style={styles.quantityBadge}>
-                      เหลือ {r.quantity_available}
-                    </div>
+                    <div style={styles.quantityBadge}> เหลือ {r.quantity_available} </div>
+                    <div style={styles.rewardCategoryBadge}> ประเภท: {r.category || '-'} </div>
                   </div>
                 </div>
                 <button
@@ -233,8 +239,8 @@ export default function Rewards() {
             <div style={styles.modernModal}>
               <div style={styles.modalHeader}>
                 <h3 style={styles.modalTitle}>แต้มไม่เพียงพอ</h3>
-                <button 
-                  style={styles.closeButton} 
+                <button
+                  style={styles.closeButton}
                   onClick={() => setShowInsufficientPoints(false)}
                 >
                   ×
@@ -244,8 +250,8 @@ export default function Rewards() {
                 <p style={styles.modalMessage}>คุณต้องการแต้มเพิ่มเติมเพื่อแลกรางวัลนี้</p>
               </div>
               <div style={styles.modalFooter}>
-                <button 
-                  style={styles.modalButton} 
+                <button
+                  style={styles.modalButton}
                   onClick={() => setShowInsufficientPoints(false)}
                 >
                   ตกลง
@@ -261,8 +267,8 @@ export default function Rewards() {
             <div style={styles.modernModal}>
               <div style={styles.modalHeader}>
                 <h3 style={styles.modalTitle}>ประวัติการแลกรางวัล</h3>
-                <button 
-                  style={styles.closeButton} 
+                <button
+                  style={styles.closeButton}
                   onClick={() => setHistoryOpen(false)}
                 >
                   ×
@@ -302,7 +308,21 @@ const styles = {
     minHeight: '100vh',
     fontFamily: 'Inter, sans-serif'
   },
-  
+  rewardImage: {
+    width: '100%',
+    height: '200px',
+    objectFit: 'cover',
+    borderRadius: '16px 16px 0 0',
+  },
+  rewardCategoryBadge: {
+    background: '#e0f7fa',
+    color: '#006064',
+    padding: '6px 12px',
+    borderRadius: 8,
+    fontSize: 14,
+    fontWeight: '600',
+    border: '1px solid #b2ebf2'
+  },
   // Hero Banner - ปรับใหม่ให้รูปภาพเป็นองค์ประกอบหลัก
   heroBanner: {
     position: 'relative',
@@ -503,15 +523,21 @@ const styles = {
     marginBottom: 8
   },
   pointsBadge: {
+    // กำหนดขนาดคงที่สำหรับกล่องคะแนน
+    minWidth: 100, // ความกว้างขั้นต่ำ (เช่น สำหรับ 50 คะแนน)
+    maxWidth: 120, // ความกว้างสูงสุด (เช่น สำหรับ 1,500 คะแนน)
+    height: 30, // กำหนดความสูงให้คงที่
+
     display: 'flex',
     alignItems: 'center',
-    background: '#fff3cd',
-    color: '#856404',
-    padding: '6px 12px',
-    borderRadius: 8,
+    justifyContent: 'center', // จัดเนื้อหาให้อยู่ตรงกลาง
+
+    padding: '4px 8px',
+    background: '#1976d2',
+    color: '#fff',
+    borderRadius: 16,
     fontSize: 14,
     fontWeight: 'bold',
-    border: '1px solid #ffeaa7'
   },
   pointsIcon: {
     color: '#f9a825',
