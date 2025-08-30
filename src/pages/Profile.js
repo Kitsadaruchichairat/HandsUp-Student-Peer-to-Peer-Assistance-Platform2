@@ -21,57 +21,68 @@ export default function Profile() {
     faculty: ''
   })
   const [isUpdating, setIsUpdating] = useState(false)
+// Profile.js
+useEffect(() => {
+  const fetchUserData = async () => {
+    const { data: { user } } = await supabase.auth.getUser()
+    if (user) {
+      const { data: userProfile, error } = await supabase
+        .from('users')
+        .select('id, username, email, first_name, last_name, faculty, created_at, points, is_verified')
+        .eq('auth_id', user.id)
+        .single()
 
-  useEffect(() => {
-    const fetchUserData = async () => {
-      const { data: { user } } = await supabase.auth.getUser()
-      if (user) {
-        const { data: userProfile, error } = await supabase
-          .from('users')
-          .select('username, email, first_name, last_name, faculty, created_at, points, is_verified')
-          .eq('auth_id', user.id)
-          .single()
+      if (error) {
+        console.error('Error fetching user profile:', error)
+        return
+      }
 
-        if (error) {
-          console.error('Error fetching user profile:', error)
-          return
+      if (userProfile) {
+        // ✅ นับ tasks ที่ user สร้าง
+        const { count: createdCount, error: countError } = await supabase
+          .from('tasks')
+          .select('*', { count: 'exact', head: true })
+          .eq('creator_id', userProfile.id)   // ใช้ id จาก table users
+
+        if (countError) {
+          console.error('Error counting tasks:', countError)
         }
 
-        if (userProfile) {
-          const fullName = `${userProfile.first_name || ''} ${userProfile.last_name || ''}`.trim()
+        const fullName = `${userProfile.first_name || ''} ${userProfile.last_name || ''}`.trim()
 
-          // ตัวอย่างข้อมูลเพิ่ม - แก้เป็นดึงจริงถ้ามีใน DB
-          const userInfo = {
-            name: fullName || '',
-            username: userProfile.username || '',
-            email: userProfile.email || '',
-            faculty: userProfile.faculty || '',
-            isVerified: userProfile.is_verified || false,
-            createdAt: new Date(userProfile.created_at).toLocaleDateString('th-TH', {
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric',
-            }),
-            points: userProfile.points ?? 0,
-            missionsHelped: '', // สมมติยังไม่มีข้อมูล
-            missionsCreated: '',
-            medals: '',
-            skills: [], // ถ้ามีข้อมูลจริงใส่ array ของ string
-          }
-          setUserData(userInfo)
-
-          setEditForm({
-            first_name: userProfile.first_name || '',
-            last_name: userProfile.last_name || '',
-            email: userProfile.email || '',
-            faculty: userProfile.faculty || ''
-          })
+        const userInfo = {
+          name: fullName || '',
+          username: userProfile.username || '',
+          email: userProfile.email || '',
+          faculty: userProfile.faculty || '',
+          isVerified: userProfile.is_verified || false,
+          createdAt: new Date(userProfile.created_at).toLocaleDateString('th-TH', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+          }),
+          points: userProfile.points ?? 0,
+          missionsHelped: '0', 
+          missionsCreated: createdCount || 0,  // 👈 โชว์จำนวนโพสต์ที่สร้างจริง
+          medals: '0',
+          skills: [],
         }
+
+        setUserData(userInfo)
+
+        setEditForm({
+          first_name: userProfile.first_name || '',
+          last_name: userProfile.last_name || '',
+          email: userProfile.email || '',
+          faculty: userProfile.faculty || ''
+        })
       }
     }
+  }
 
-    fetchUserData()
-  }, [])
+  fetchUserData()
+}, [])
+
 
   const handleEditClick = () => {
     setShowEditModal(true)
