@@ -52,9 +52,14 @@ export default function AdminHome() {
 
   const fetchCounts = async () => {
     try {
-      // Fetch user count
-      const { count: users } = await supabase.from('users').select('*', { count: 'exact', head: true });
       
+      // Fetch user count
+      const { count: users, error: usersError  } = await supabase.from('users').select('*', { count: 'exact', head: true });
+      if (usersError) {
+      console.error('Error fetching users:', usersError);
+    } else {
+      console.log('Fetched user count:', users);
+    }
       // Fetch report count
       const { count: reports } = await supabase.from('reports').select('*', { count: 'exact', head: true });
       
