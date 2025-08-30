@@ -25,6 +25,13 @@ export default function Home() {
     const [selectedTaskTitle, setSelectedTaskTitle] = useState('');
     const [accepting, setAccepting] = useState(false);
     const [taskDetails, setTaskDetails] = useState(null);
+    // 👉 state สำหรับ Search + Filter + Sort
+const [searchTerm, setSearchTerm] = useState("");
+const [filterFaculty, setFilterFaculty] = useState("ทุกคณะ");
+const [filterCategory, setFilterCategory] = useState("ทุกประเภท");
+const [filterUrgency, setFilterUrgency] = useState("ทุกสถานะ");
+const [sortOption, setSortOption] = useState("ล่าสุด");
+
 
     const fetchTasks = async () => {
         try {
@@ -73,6 +80,46 @@ export default function Home() {
             setLoading(false);
         }
     };
+// 👉 ฟิลเตอร์และเรียงลำดับ tasks
+const filteredTasks = tasks
+  .filter(task => {
+    const term = searchTerm.toLowerCase();
+
+    const fieldsToSearch = [
+      task.title,
+      task.description,
+      task.faculty,
+      task.category,
+      task.urgency,
+      task.name,
+      task.username,
+      task.reward_points?.toString(),
+      task.deadline ? new Date(task.deadline).toLocaleDateString("th-TH") : null,
+      ...(Array.isArray(task.tags) ? task.tags : (task.tags ? task.tags.split(",") : []))
+    ];
+
+    const matchSearch = term === "" || fieldsToSearch.some(f =>
+      f?.toString().toLowerCase().includes(term)
+    );
+
+    const matchFaculty = filterFaculty === "ทุกคณะ" || task.faculty === filterFaculty;
+    const matchCategory = filterCategory === "ทุกประเภท" || task.category === filterCategory;
+    const matchUrgency = filterUrgency === "ทุกสถานะ" || (task.urgency?.trim() === filterUrgency);
+
+    return matchSearch && matchFaculty && matchCategory && matchUrgency;
+  })
+  .sort((a, b) => {
+    if (sortOption === "ล่าสุด") {
+      return new Date(b.created_at) - new Date(a.created_at);
+    }
+    if (sortOption === "ใกล้ครบกำหนด") {
+      return new Date(a.deadline) - new Date(b.deadline);
+    }
+    if (sortOption === "แต้มสูงสุด") {
+      return (b.reward_points || 0) - (a.reward_points || 0);
+    }
+    return 0;
+  });
 
     const checkVerificationStatus = async () => {
         try {
@@ -344,6 +391,53 @@ export default function Home() {
             <div style={styles.bg}>
                 <div style={styles.container}>
                     <h1 style={styles.title}>Welcome to HandsUp</h1>
+{/* 🔍 Search + Filters */}
+<div style={styles.filterBar}>
+  <input
+    type="text"
+    placeholder="ค้นหาภารกิจ"
+    value={searchTerm}
+    onChange={(e) => setSearchTerm(e.target.value)}
+    style={styles.searchInput}
+  />
+
+  <select value={filterFaculty} onChange={(e) => setFilterFaculty(e.target.value)} style={styles.dropdown}>
+    <option>ทุกคณะ</option>
+    <option>สำนักวิชาวิทยาศาสตร์</option>
+    <option>สำนักวิชาวิศวกรรมศาสตร์</option>
+    <option>สำนักวิชาเทคโนโลยีการเกษตร</option>
+    <option>สำนักวิชาศาสตร์และศิลป์ดิจิทัล</option>
+    <option>สำนักวิชาแพทยศาสตร์</option>
+    <option>สำนักวิชาพยาบาลศาสตร์</option>
+    <option>สำนักวิชาทันตแพทยศาสตร์</option>
+    <option>สำนักวิชาสาธารณสุขศาสตร์</option>
+    <option>สำนักวิชาเทคโนโลยีสังคม</option>
+
+  </select>
+
+  <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} style={styles.dropdown}>
+    <option>ทุกประเภท</option>
+    <option>ทั่วไป</option>
+    <option>กิจกรรม</option>
+    <option>เอกสาร</option>
+    <option>ถ่ายภาพ</option>
+    <option>อื่นๆ</option>
+
+  </select>
+
+  <select value={filterUrgency} onChange={(e) => setFilterUrgency(e.target.value)} style={styles.dropdown}>
+    <option>ทุกสถานะ</option>
+    <option>ด่วน</option>
+    <option>ปานกลาง</option>
+    <option>ไม่ด่วน</option>
+  </select>
+
+  <select value={sortOption} onChange={(e) => setSortOption(e.target.value)} style={styles.dropdown}>
+    <option>ล่าสุด</option>
+    <option>ใกล้ครบกำหนด</option>
+    <option>แต้มสูงสุด</option>
+  </select>
+</div>
 
                     {loading ? (
                         <p style={{ color: '#64748b' }}>กำลังโหลดภารกิจ...</p>
@@ -351,7 +445,7 @@ export default function Home() {
                         <p style={{ color: '#64748b' }}>ยังไม่มีภารกิจ</p>
                     ) : (
                         <div style={styles.grid}>
-                            {tasks.map(task => {
+                            {filteredTasks.map(task => {
                                 const imgs = toArray(task.image_urls);
                                 const urgency = (task.urgency || 'ไม่ด่วน').trim();
                                 const isOwner = currentUserId && task.creator_id === currentUserId;
@@ -819,4 +913,25 @@ const styles = {
         padding: '10px 20px', borderRadius: '5px', margin: '10px',
         cursor: 'pointer', fontSize: '16px',
     },
+    filterBar: {
+  display: "flex",
+  flexWrap: "wrap",
+  gap: "10px",
+  marginBottom: "20px"
+},
+searchInput: {
+  flex: 2,
+  padding: "10px 14px",
+  borderRadius: "10px",
+  border: "1px solid #cbd5e1",
+  fontSize: "14px"
+},
+dropdown: {
+  flex: 1,
+  padding: "10px 14px",
+  borderRadius: "10px",
+  border: "1px solid #cbd5e1",
+  fontSize: "14px"
+}
+
 };
