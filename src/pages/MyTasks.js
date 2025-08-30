@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 
 export default function MyTasks() {
     const navigate = useNavigate();
+    const location = useLocation(); // เพิ่มบรรทัดนี้
     const [currentUserId, setCurrentUserId] = useState(null);
     const [acceptedTasks, setAcceptedTasks] = useState([]);
     const [createdTasks, setCreatedTasks] = useState([]);
@@ -13,6 +14,9 @@ export default function MyTasks() {
     const [showCancelModal, setShowCancelModal] = useState(false);
     const [selectedTaskId, setSelectedTaskId] = useState(null);
     const [selectedTaskTitle, setSelectedTaskTitle] = useState('');
+    const [showDeleteModal, setShowDeleteModal] = useState(false); // New state for delete modal
+    const [selectedPostId, setSelectedPostId] = useState(null); // New state for selected post id
+    const [selectedPostTitle, setSelectedPostTitle] = useState(''); // New state for selected post title
 
     // ดึงข้อมูลผู้ใช้ปัจจุบัน
     const fetchCurrentUser = async () => {
@@ -106,8 +110,12 @@ export default function MyTasks() {
             fetchAcceptedTasks();
             fetchCreatedTasks();
             setLoading(false);
+            // เพิ่มเงื่อนไขนี้เพื่อเปลี่ยน Tab เมื่อกลับมาจากหน้าแก้ไข
+        if (location.state?.fromEdit) {
+            setActiveTab('created');
         }
-    }, [currentUserId]);
+        }
+    }, [currentUserId, location.state]);
 
     // ยกเลิกการรับภารกิจ
     const handleCancelApplication = (taskId, taskTitle) => {
@@ -139,6 +147,58 @@ export default function MyTasks() {
         } catch (error) {
             console.error('Unexpected error:', error);
             alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
+        }
+    };
+
+    // ฟังก์ชันสำหรับลบโพสต์ (นำมาจาก Home.js)
+    const handleDeletePost = (postId, postTitle) => {
+        setSelectedPostId(postId);
+        setSelectedPostTitle(postTitle);
+        setShowDeleteModal(true);
+    };
+
+    const confirmDeletePost = async () => {
+        try {
+            setLoading(true);
+
+            // ตรวจสอบสิทธิ์ (คล้ายกับ Home.js)
+            const { data: taskData, error: taskError } = await supabase
+                .from('tasks')
+                .select('creator_id')
+                .eq('id', selectedPostId)
+                .single();
+
+            if (taskError || !taskData) {
+                alert('ไม่พบโพสต์ที่ต้องการลบ');
+                setLoading(false);
+                return;
+            }
+
+            if (taskData.creator_id !== currentUserId) {
+                alert('คุณไม่มีสิทธิ์ลบโพสต์นี้');
+                setLoading(false);
+                return;
+            }
+
+            const { error: deleteError } = await supabase
+                .from('tasks')
+                .delete()
+                .eq('id', selectedPostId);
+
+            if (deleteError) {
+                console.error('Error deleting post from Supabase:', deleteError);
+                alert('เกิดข้อผิดพลาดในการลบโพสต์');
+            } else {
+                // อัปเดต state เพื่อให้โพสต์หายไปทันที
+                setCreatedTasks(prevTasks => prevTasks.filter(task => task.id !== selectedPostId));
+                alert('โพสต์ถูกลบสำเร็จ');
+            }
+        } catch (err) {
+            console.error('Unexpected error during delete:', err);
+            alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
+        } finally {
+            setLoading(false);
+            setShowDeleteModal(false);
         }
     };
 
@@ -348,6 +408,16 @@ export default function MyTasks() {
 
                                         return (
                                             <div key={task.id} style={styles.card}>
+                                                {/* Icon สำหรับลบโพสต์ (ใหม่) */}
+                                                <div style={styles.deleteIconContainer}>
+                                                    <button
+                                                        style={styles.deleteIconButton}
+                                                        onClick={() => handleDeletePost(task.id, task.title)}
+                                                    >
+                                                        🗑️
+                                                    </button>
+                                                </div>
+
                                                 <div style={styles.statusRow}>
                                                     <span style={{ ...styles.badge, background: '#E7F1FF', color: '#1D4ED8' }}>
                                                         ภารกิจของคุณ
@@ -443,6 +513,39 @@ export default function MyTasks() {
                         </div>
                     </div>
                 )}
+
+                {/* ป๊อปอัพยืนยันการลบโพสต์ (ใหม่) */}
+                {showDeleteModal && (
+                    <div style={styles.modalOverlay}>
+                        <div style={styles.modal}>
+                            <div style={styles.modalHeader}>
+                                <div style={{ ...styles.modalIcon, backgroundColor: '#ef4444' }}>
+                                    🗑️
+                                </div>
+                                <h2 style={styles.modalTitle}>ยืนยันการลบโพสต์</h2>
+                            </div>
+
+                            <p style={styles.modalMessage}>
+                                คุณต้องการลบโพสต์ "<strong>{selectedPostTitle}</strong>" ใช่หรือไม่? การลบจะทำให้ภารกิจนี้หายไปอย่างถาวร
+                            </p>
+
+                            <div style={styles.modalButtons}>
+                                <button
+                                    style={styles.modalCancelButton}
+                                    onClick={() => setShowDeleteModal(false)}
+                                >
+                                    ไม่ลบ
+                                </button>
+                                <button
+                                    style={{ ...styles.modalConfirmButton, backgroundColor: '#b91c1c' }}
+                                    onClick={confirmDeletePost}
+                                >
+                                    ยืนยันการลบ
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
         </>
     );
@@ -500,7 +603,27 @@ const styles = {
         border: '1px solid #eef2f7',
         display: 'flex',
         flexDirection: 'column',
-        gap: '10px'
+        gap: '10px',
+        position: 'relative' // เพิ่ม position: 'relative' เพื่อให้อ้างอิงตำแหน่งไอคอนได้
+    },
+    deleteIconContainer: { // New style for delete icon container
+        position: 'absolute',
+        top: '12px',
+        right: '12px',
+        zIndex: 10
+    },
+    deleteIconButton: { // New style for the button
+        backgroundColor: 'transparent',
+        border: 'none',
+        fontSize: '20px',
+        cursor: 'pointer',
+        color: '#b91c1c',
+        padding: '8px',
+        borderRadius: '50%',
+        transition: 'background-color 0.2s ease',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center'
     },
     statusRow: {
         display: 'flex',

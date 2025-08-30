@@ -192,7 +192,7 @@ const validateForm = () => {
 };
 
 const handleCancel = () => {
-  navigate('/home'); 
+  navigate('/my-tasks', { state: { fromEdit: true } });
 };
 
 
