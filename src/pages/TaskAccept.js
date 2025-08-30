@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
+import TaskDetailsModal from '../components/TaskDetailsModal';
 
 export default function TaskAccept() {
     const { id } = useParams();
@@ -12,6 +13,7 @@ export default function TaskAccept() {
     const [currentUserId, setCurrentUserId] = useState(null);
     const [showAcceptModal, setShowAcceptModal] = useState(false);
     const [accepting, setAccepting] = useState(false);
+    const [taskDetails, setTaskDetails] = useState(null);
 
     // ดึงข้อมูลภารกิจ
     const fetchTask = async () => {

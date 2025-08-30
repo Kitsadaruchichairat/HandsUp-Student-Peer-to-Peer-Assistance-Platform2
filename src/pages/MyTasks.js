@@ -369,11 +369,11 @@ export default function MyTasks() {
 
                                                 <div style={styles.btnRow}>
                                                     <button
-                                                        style={styles.secondaryBtn}
-                                                        onClick={() => navigate(`/task/accept/${task.id}`)}
-                                                    >
-                                                        ดูรายละเอียด
-                                                    </button>
+                                                       style={styles.secondaryBtn}
+                                                         onClick={() => setTaskDetails(task)} // ✅ เปิด modal
+                                                            >
+                                                                ดูรายละเอียด
+                                                         </button>
                                                     {application.status === 'applied' && (
                                                         <button
                                                             style={styles.cancelBtn}
@@ -389,6 +389,7 @@ export default function MyTasks() {
                                 </div>
                             )}
                         </div>
+                        
                     ) : (
                         <div style={styles.content}>
                             {createdTasks.length === 0 ? (
