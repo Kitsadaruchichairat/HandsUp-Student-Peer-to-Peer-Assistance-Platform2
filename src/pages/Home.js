@@ -26,16 +26,43 @@ export default function Home() {
     const fetchTasks = async () => {
         try {
             setLoading(true);
-            const { data, error } = await supabase
+
+            // ดึงข้อมูลผู้ใช้ปัจจุบัน
+            const { data: { user } } = await supabase.auth.getUser();
+            let currentUserId = null;
+
+            if (user) {
+                // ดึง id จากตาราง users
+                const { data: userData } = await supabase
+                    .from('users')
+                    .select('id')
+                    .eq('auth_id', user.id)
+                    .single();
+
+                if (userData) {
+                    currentUserId = userData.id;
+                }
+            }
+
+            // สร้าง query เพื่อดึงภารกิจ
+            let query = supabase
                 .from('tasks')
                 .select('*')
                 .order('created_at', { ascending: false });
+
+            // ถ้ามีผู้ใช้ล็อกอินอยู่ ให้กรองภารกิจที่ผู้ใช้สร้างออก
+            if (currentUserId) {
+                query = query.neq('creator_id', currentUserId);
+            }
+
+            const { data, error } = await query;
 
             if (error) {
                 console.error('Error fetching tasks:', error);
                 setLoading(false);
                 return;
             }
+
             setTasks(data || []);
             setLoading(false);
         } catch (error) {
@@ -93,67 +120,67 @@ export default function Home() {
         fetchTasks();
 
         const channel = supabase
-        .channel('tasks-realtime')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, (payload) => {
-            if (payload.eventType === 'DELETE') {
-                setTasks(prevTasks => prevTasks.filter(task => task.id !== payload.old.id));
-            } else {
-                fetchTasks();
-            }
-        })
-        .subscribe();
+            .channel('tasks-realtime')
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks' }, (payload) => {
+                if (payload.eventType === 'DELETE') {
+                    setTasks(prevTasks => prevTasks.filter(task => task.id !== payload.old.id));
+                } else {
+                    fetchTasks();
+                }
+            })
+            .subscribe();
 
-    return () => {
-        supabase.removeChannel(channel);
-    };
-}, []); 
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, []);
 
     const handleEdit = (taskId) => {
         navigate(`/editpost/${taskId}`);
     };
 
-const handleDeletePost = async (postId) => {
-    try {
-        setLoading(true);
+    const handleDeletePost = async (postId) => {
+        try {
+            setLoading(true);
 
-        const { data: taskData, error: taskError } = await supabase
-            .from('tasks')
-            .select('creator_id')
-            .eq('id', postId)
-            .single();
+            const { data: taskData, error: taskError } = await supabase
+                .from('tasks')
+                .select('creator_id')
+                .eq('id', postId)
+                .single();
 
-        if (taskError || !taskData) {
-            alert('ไม่พบโพสต์ที่ต้องการลบ');
+            if (taskError || !taskData) {
+                alert('ไม่พบโพสต์ที่ต้องการลบ');
+                setLoading(false);
+                return;
+            }
+
+            if (taskData.creator_id !== currentUserId) {
+                alert('คุณไม่มีสิทธิ์ลบโพสต์นี้');
+                setLoading(false);
+                return;
+            }
+
+            const { error: deleteError } = await supabase
+                .from('tasks')
+                .delete()
+                .eq('id', postId);
+
+            if (deleteError) {
+                console.error('Error deleting post from Supabase:', deleteError);
+                alert('เกิดข้อผิดพลาดในการลบโพสต์');
+            } else {
+                setTasks(prevTasks => prevTasks.filter(task => task.id !== postId));
+                alert('โพสต์ถูกลบสำเร็จ');
+            }
+
+        } catch (err) {
+            console.error('Unexpected error during delete:', err);
+            alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
+        } finally {
             setLoading(false);
-            return;
         }
-
-        if (taskData.creator_id !== currentUserId) {
-            alert('คุณไม่มีสิทธิ์ลบโพสต์นี้');
-            setLoading(false);
-            return;
-        }
-
-        const { error: deleteError } = await supabase
-            .from('tasks')
-            .delete()
-            .eq('id', postId);
-
-        if (deleteError) {
-            console.error('Error deleting post from Supabase:', deleteError);
-            alert('เกิดข้อผิดพลาดในการลบโพสต์');
-        } else {
-            setTasks(prevTasks => prevTasks.filter(task => task.id !== postId));
-            alert('โพสต์ถูกลบสำเร็จ');
-        }
-
-    } catch (err) {
-        console.error('Unexpected error during delete:', err);
-        alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
-    } finally {
-        setLoading(false);
-    }
-};
+    };
 
     const handleOpenMenu = (taskId) => {
         setOpenMenuTaskId(openMenuTaskId === taskId ? null : taskId);
@@ -193,13 +220,13 @@ const handleDeletePost = async (postId) => {
         }
 
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-        
+
         if (sessionError || !sessionData?.session) {
             setReportStatus('กรุณาล็อกอินใหม่');
             console.error('Session error or not found:', sessionError);
             return;
         }
-        
+
         const reporterAuthId = sessionData.session.user.id;
 
         const { data: taskData, error: taskError } = await supabase
@@ -213,7 +240,7 @@ const handleDeletePost = async (postId) => {
             console.error('Error fetching task data:', taskError);
             return;
         }
-        
+
         const reportedUserIdFromTask = taskData.creator_id;
 
         const { data: reporterUserData, error: reporterUserError } = await supabase
@@ -221,13 +248,13 @@ const handleDeletePost = async (postId) => {
             .select('id')
             .eq('auth_id', reporterAuthId)
             .single();
-        
+
         if (reporterUserError || !reporterUserData) {
             setReportStatus('ผู้รายงานไม่พบในระบบ');
             console.error('Reporter not found in public.users table:', reporterUserError);
             return;
         }
-        
+
         const finalReporterId = reporterUserData.id;
         const finalReportedUserId = reportedUserIdFromTask;
 
@@ -262,7 +289,7 @@ const handleDeletePost = async (postId) => {
 
     const confirmAcceptTask = async () => {
         setAccepting(true);
-        
+
         try {
             // ตรวจสอบว่าผู้ใช้รับภารกิจนี้แล้วหรือยัง
             const { data: existingApplication } = await supabase
@@ -435,15 +462,15 @@ const handleDeletePost = async (postId) => {
                                         </div>
 
                                         <div style={styles.btnRow}>
-                                            <button 
-                                                type="button" 
+                                            <button
+                                                type="button"
                                                 style={styles.secondaryBtn}
                                                 onClick={() => navigate(`/task/accept/${task.id}`)}
                                             >
                                                 ดูรายละเอียด
                                             </button>
-                                            <button 
-                                                type="button" 
+                                            <button
+                                                type="button"
                                                 style={styles.primaryBtn}
                                                 onClick={() => handleAcceptTask(task.id, task.title)}
                                             >
@@ -459,18 +486,18 @@ const handleDeletePost = async (postId) => {
 
                 {showReportModal && (
                     <div style={styles.popupOverlay}>
-                        <div style={{...styles.popup, maxWidth: '420px', padding: '32px 28px'}}>
-                            <div style={{display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px'}}>
-                                <span style={{fontSize: '24px'}}>⚠️</span>
-                                <h2 style={{margin: 0, fontSize: '20px', fontWeight: '700', color: '#0f172a'}}>รายงานปัญหาเกี่ยวกับภารกิจ</h2>
+                        <div style={{ ...styles.popup, maxWidth: '420px', padding: '32px 28px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
+                                <span style={{ fontSize: '24px' }}>⚠️</span>
+                                <h2 style={{ margin: 0, fontSize: '20px', fontWeight: '700', color: '#0f172a' }}>รายงานปัญหาเกี่ยวกับภารกิจ</h2>
                             </div>
                             <textarea
-                                style={{ 
-                                    width: '100%', 
-                                    minHeight: 80, 
-                                    marginBottom: 20, 
-                                    borderRadius: 12, 
-                                    border: '2px solid #e2e8f0', 
+                                style={{
+                                    width: '100%',
+                                    minHeight: 80,
+                                    marginBottom: 20,
+                                    borderRadius: 12,
+                                    border: '2px solid #e2e8f0',
                                     padding: '12px 16px',
                                     fontSize: '14px',
                                     fontFamily: 'Inter, sans-serif',
@@ -485,8 +512,8 @@ const handleDeletePost = async (postId) => {
                                 onFocus={e => e.target.style.borderColor = '#3b82f6'}
                                 onBlur={e => e.target.style.borderColor = '#e2e8f0'}
                             />
-                            <div style={{display: 'flex', gap: '12px', justifyContent: 'flex-end'}}>
-                                <button 
+                            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+                                <button
                                     style={{
                                         ...styles.closeButton,
                                         background: '#f1f5f9',
@@ -496,12 +523,12 @@ const handleDeletePost = async (postId) => {
                                         padding: '10px 20px',
                                         fontWeight: '600',
                                         fontSize: '14px'
-                                    }} 
+                                    }}
                                     onClick={() => setShowReportModal(false)}
                                 >
                                     ยกเลิก
                                 </button>
-                                <button 
+                                <button
                                     style={{
                                         ...styles.button,
                                         background: '#dc2626',
@@ -510,15 +537,15 @@ const handleDeletePost = async (postId) => {
                                         fontWeight: '600',
                                         fontSize: '14px',
                                         boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
-                                    }} 
+                                    }}
                                     onClick={handleSubmitReport}
                                 >
                                     ส่งรายงาน
                                 </button>
                             </div>
                             {reportStatus && (
-                                <div style={{ 
-                                    color: reportStatus === 'ส่งรายงานสำเร็จ' ? '#16a34a' : '#dc2626', 
+                                <div style={{
+                                    color: reportStatus === 'ส่งรายงานสำเร็จ' ? '#16a34a' : '#dc2626',
                                     marginTop: 16,
                                     padding: '12px 16px',
                                     background: reportStatus === 'ส่งรายงานสำเร็จ' ? '#f0fdf4' : '#fef2f2',
@@ -536,8 +563,8 @@ const handleDeletePost = async (postId) => {
 
                 {showAcceptModal && (
                     <div style={styles.popupOverlay}>
-                        <div style={{...styles.popup, maxWidth: '420px', padding: '32px 28px'}}>
-                            <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '20px'}}>
+                        <div style={{ ...styles.popup, maxWidth: '420px', padding: '32px 28px' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '20px' }}>
                                 <div style={{
                                     width: '60px',
                                     height: '60px',
@@ -552,15 +579,15 @@ const handleDeletePost = async (postId) => {
                                 }}>
                                     ✓
                                 </div>
-                                <h2 style={{margin: 0, fontSize: '22px', fontWeight: '700', color: '#0f172a'}}>ยืนยันการรับภารกิจ</h2>
+                                <h2 style={{ margin: 0, fontSize: '22px', fontWeight: '700', color: '#0f172a' }}>ยืนยันการรับภารกิจ</h2>
                             </div>
-                            
-                            <p style={{color: '#64748b', marginBottom: '24px', fontSize: '16px', lineHeight: '1.5'}}>
+
+                            <p style={{ color: '#64748b', marginBottom: '24px', fontSize: '16px', lineHeight: '1.5' }}>
                                 คุณต้องการรับภารกิจ "<strong>{selectedTaskTitle}</strong>" ใช่หรือไม่?
                             </p>
-                            
-                            <div style={{display: 'flex', gap: '12px', justifyContent: 'center'}}>
-                                <button 
+
+                            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
+                                <button
                                     style={{
                                         background: '#f1f5f9',
                                         color: '#475569',
@@ -571,13 +598,13 @@ const handleDeletePost = async (postId) => {
                                         fontSize: '14px',
                                         cursor: 'pointer',
                                         transition: 'all 0.2s ease'
-                                    }} 
+                                    }}
                                     onClick={() => setShowAcceptModal(false)}
                                     disabled={accepting}
                                 >
                                     ยกเลิก
                                 </button>
-                                <button 
+                                <button
                                     style={{
                                         background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
                                         color: '#ffffff',
@@ -590,7 +617,7 @@ const handleDeletePost = async (postId) => {
                                         boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)',
                                         transition: 'all 0.2s ease',
                                         opacity: accepting ? 0.7 : 1
-                                    }} 
+                                    }}
                                     onClick={confirmAcceptTask}
                                     disabled={accepting}
                                 >
@@ -605,7 +632,7 @@ const handleDeletePost = async (postId) => {
                     <div style={styles.popupOverlay}>
                         <div style={styles.popup}>
                             <h2>กรุณายืนยันตัวตนด้วยบัตรประชาชน</h2>
-                            <p style={{fontSize: '14px', color: '#6b7280', margin: '10px 0 20px 0'}}>
+                            <p style={{ fontSize: '14px', color: '#6b7280', margin: '10px 0 20px 0' }}>
                                 เพื่อความปลอดภัยของระบบ กรุณายืนยันตัวตนก่อนใช้งาน
                             </p>
                             <button style={styles.button} onClick={handleVerify}>ยืนยันตัวตน</button>

@@ -116,6 +116,7 @@ export default function MyTasks() {
         setShowCancelModal(true);
     };
 
+
     const confirmCancelApplication = async () => {
         try {
             const { error } = await supabase
@@ -129,7 +130,10 @@ export default function MyTasks() {
                 alert('เกิดข้อผิดพลาดในการยกเลิก');
             } else {
                 alert('ยกเลิกการรับภารกิจเรียบร้อยแล้ว');
-                fetchAcceptedTasks(); // รีเฟรชข้อมูล
+                // เพิ่มโค้ดส่วนนี้เพื่ออัปเดต state ทันที
+                setAcceptedTasks(prevTasks =>
+                    prevTasks.filter(app => app.tasks.id !== selectedTaskId)
+                );
                 setShowCancelModal(false);
             }
         } catch (error) {
@@ -232,7 +236,7 @@ export default function MyTasks() {
                                 <div style={styles.emptyState}>
                                     <span style={{ fontSize: '48px', marginBottom: '16px' }}>📋</span>
                                     <p style={styles.emptyText}>คุณยังไม่ได้รับภารกิจใดๆ</p>
-                                    <button 
+                                    <button
                                         style={styles.emptyButton}
                                         onClick={() => navigate('/home')}
                                     >
@@ -244,7 +248,7 @@ export default function MyTasks() {
                                     {acceptedTasks.map(application => {
                                         const task = application.tasks;
                                         if (!task) return null;
-                                        
+
                                         const images = toArray(task.image_urls);
                                         const urgency = (task.urgency || 'ไม่ด่วน').trim();
                                         const statusInfo = getStatusBadge(application.status);
@@ -302,14 +306,14 @@ export default function MyTasks() {
                                                 </div>
 
                                                 <div style={styles.btnRow}>
-                                                    <button 
+                                                    <button
                                                         style={styles.secondaryBtn}
                                                         onClick={() => navigate(`/task/accept/${task.id}`)}
                                                     >
                                                         ดูรายละเอียด
                                                     </button>
                                                     {application.status === 'applied' && (
-                                                        <button 
+                                                        <button
                                                             style={styles.cancelBtn}
                                                             onClick={() => handleCancelApplication(task.id, task.title)}
                                                         >
@@ -329,7 +333,7 @@ export default function MyTasks() {
                                 <div style={styles.emptyState}>
                                     <span style={{ fontSize: '48px', marginBottom: '16px' }}>✏️</span>
                                     <p style={styles.emptyText}>คุณยังไม่ได้สร้างภารกิจใดๆ</p>
-                                    <button 
+                                    <button
                                         style={styles.emptyButton}
                                         onClick={() => navigate('/post-task')}
                                     >
@@ -345,7 +349,7 @@ export default function MyTasks() {
                                         return (
                                             <div key={task.id} style={styles.card}>
                                                 <div style={styles.statusRow}>
-                                                    <span style={{...styles.badge, background: '#E7F1FF', color: '#1D4ED8'}}>
+                                                    <span style={{ ...styles.badge, background: '#E7F1FF', color: '#1D4ED8' }}>
                                                         ภารกิจของคุณ
                                                     </span>
                                                     <span style={{
@@ -385,13 +389,13 @@ export default function MyTasks() {
                                                 </div>
 
                                                 <div style={styles.btnRow}>
-                                                    <button 
+                                                    <button
                                                         style={styles.secondaryBtn}
                                                         onClick={() => navigate(`/task/accept/${task.id}`)}
                                                     >
                                                         ดูรายละเอียด
                                                     </button>
-                                                    <button 
+                                                    <button
                                                         style={styles.editBtn}
                                                         onClick={() => navigate(`/editpost/${task.id}`)}
                                                     >
@@ -412,24 +416,24 @@ export default function MyTasks() {
                     <div style={styles.modalOverlay}>
                         <div style={styles.modal}>
                             <div style={styles.modalHeader}>
-                                <div style={{...styles.modalIcon, backgroundColor: '#ef4444'}}>
+                                <div style={{ ...styles.modalIcon, backgroundColor: '#ef4444' }}>
                                     ⚠️
                                 </div>
                                 <h2 style={styles.modalTitle}>ยกเลิกการรับภารกิจ</h2>
                             </div>
-                            
+
                             <p style={styles.modalMessage}>
                                 คุณต้องการยกเลิกการรับภารกิจ "<strong>{selectedTaskTitle}</strong>" ใช่หรือไม่?
                             </p>
-                            
+
                             <div style={styles.modalButtons}>
-                                <button 
+                                <button
                                     style={styles.modalCancelButton}
                                     onClick={() => setShowCancelModal(false)}
                                 >
                                     ไม่ยกเลิก
                                 </button>
-                                <button 
+                                <button
                                     style={styles.modalConfirmButton}
                                     onClick={confirmCancelApplication}
                                 >
