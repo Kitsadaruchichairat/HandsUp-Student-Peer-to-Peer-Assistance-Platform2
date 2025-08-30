@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
 import { useNavigate } from 'react-router-dom';
+import TaskDetailsModal from "../components/TaskDetailsModal";
+
 
 const ADMIN_EMAILS = ['admin@g.com'];
 
@@ -22,6 +24,7 @@ export default function Home() {
     const [selectedTaskId, setSelectedTaskId] = useState(null);
     const [selectedTaskTitle, setSelectedTaskTitle] = useState('');
     const [accepting, setAccepting] = useState(false);
+    const [taskDetails, setTaskDetails] = useState(null);
 
     const fetchTasks = async () => {
         try {
@@ -462,13 +465,13 @@ export default function Home() {
                                         </div>
 
                                         <div style={styles.btnRow}>
-                                            <button
-                                                type="button"
-                                                style={styles.secondaryBtn}
-                                                onClick={() => navigate(`/task/accept/${task.id}`)}
-                                            >
-                                                ดูรายละเอียด
-                                            </button>
+                                            <button 
+  style={styles.secondaryBtn} 
+  onClick={() => setTaskDetails(task)}
+>
+  ดูรายละเอียด
+</button>
+
                                             <button
                                                 type="button"
                                                 style={styles.primaryBtn}
@@ -483,6 +486,12 @@ export default function Home() {
                         </div>
                     )}
                 </div>
+{taskDetails && (
+  <TaskDetailsModal 
+    task={taskDetails} 
+    onClose={() => setTaskDetails(null)} 
+  />
+)}
 
                 {showReportModal && (
                     <div style={styles.popupOverlay}>

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
 import { useNavigate, useLocation } from 'react-router-dom';
+import TaskDetailsModal from "../components/TaskDetailsModal";
 
 export default function MyTasks() {
     const navigate = useNavigate();
@@ -17,6 +18,7 @@ export default function MyTasks() {
     const [showDeleteModal, setShowDeleteModal] = useState(false); // New state for delete modal
     const [selectedPostId, setSelectedPostId] = useState(null); // New state for selected post id
     const [selectedPostTitle, setSelectedPostTitle] = useState(''); // New state for selected post title
+    const [taskDetails, setTaskDetails] = useState(null);
 
     // ดึงข้อมูลผู้ใช้ปัจจุบัน
     const fetchCurrentUser = async () => {
@@ -459,12 +461,13 @@ export default function MyTasks() {
                                                 </div>
 
                                                 <div style={styles.btnRow}>
-                                                    <button
-                                                        style={styles.secondaryBtn}
-                                                        onClick={() => navigate(`/task/accept/${task.id}`)}
-                                                    >
-                                                        ดูรายละเอียด
-                                                    </button>
+                        <button
+                          style={styles.secondaryBtn}
+                          onClick={() => setTaskDetails(task)}
+                        >
+                          ดูรายละเอียด
+                        </button>
+                        
                                                     <button
                                                         style={styles.editBtn}
                                                         onClick={() => navigate(`/editpost/${task.id}`)}
@@ -480,7 +483,12 @@ export default function MyTasks() {
                         </div>
                     )}
                 </div>
-
+{taskDetails && (
+  <TaskDetailsModal
+    task={taskDetails}
+    onClose={() => setTaskDetails(null)}
+  />
+)}
                 {/* ป๊อปอัพยกเลิกการรับภารกิจ */}
                 {showCancelModal && (
                     <div style={styles.modalOverlay}>
@@ -550,6 +558,7 @@ export default function MyTasks() {
         </>
     );
 }
+
 
 const styles = {
     page: {
