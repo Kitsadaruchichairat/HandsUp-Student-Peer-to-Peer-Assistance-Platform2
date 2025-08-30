@@ -17,7 +17,11 @@ export default function Home() {
     const [openMenuTaskId, setOpenMenuTaskId] = useState(null);
     const [isUserAdmin, setIsUserAdmin] = useState(false);
     const [checkingVerification, setCheckingVerification] = useState(true);
-    const [currentUserId, setCurrentUserId] = useState(null); // เพิ่ม state สำหรับเก็บ ID ผู้ใช้
+    const [currentUserId, setCurrentUserId] = useState(null);
+    const [showAcceptModal, setShowAcceptModal] = useState(false);
+    const [selectedTaskId, setSelectedTaskId] = useState(null);
+    const [selectedTaskTitle, setSelectedTaskTitle] = useState('');
+    const [accepting, setAccepting] = useState(false);
 
     const fetchTasks = async () => {
         try {
@@ -53,7 +57,6 @@ export default function Home() {
             }
 
             const userId = sessionData.user.id;
-            // ดึงข้อมูลผู้ใช้จากตาราง public.users
             const { data: userData, error: userError } = await supabase
                 .from('users')
                 .select('id, is_verified')
@@ -65,7 +68,7 @@ export default function Home() {
                 setShowPopup(true);
             } else {
                 setShowPopup(!userData.is_verified);
-                setCurrentUserId(userData.id); // ตั้งค่า ID ผู้ใช้ที่นี่
+                setCurrentUserId(userData.id);
             }
             setCheckingVerification(false);
         } catch (error) {
@@ -83,7 +86,7 @@ export default function Home() {
             } else {
                 setIsUserAdmin(false);
                 setShowPopup(false);
-                setCurrentUserId(null); // ล้าง ID ผู้ใช้เมื่อออกจากระบบ
+                setCurrentUserId(null);
             }
         });
 
@@ -95,9 +98,7 @@ export default function Home() {
             if (payload.eventType === 'DELETE') {
                 setTasks(prevTasks => prevTasks.filter(task => task.id !== payload.old.id));
             } else {
-                // สำหรับ event INSERT, UPDATE, หรืออื่น ๆ
-                // คุณอาจจะต้องดึงข้อมูลใหม่ทั้งหมด หรือจัดการ payload ที่ได้รับ
-                fetchTasks(); // หรือปรับปรุงโค้ดนี้ให้จัดการตาม payload
+                fetchTasks();
             }
         })
         .subscribe();
@@ -111,14 +112,10 @@ export default function Home() {
         navigate(`/editpost/${taskId}`);
     };
 
-    // โค้ด handleDeletePost ของคุณถูกต้องแล้ว ไม่จำเป็นต้องแก้ไข
-// แต่ควรแก้ไขส่วนอื่นๆ ที่เกี่ยวข้องกับการสร้างโพสต์และการตั้งค่า RLS ให้สอดคล้องกัน
-
 const handleDeletePost = async (postId) => {
     try {
         setLoading(true);
 
-        // ดึง creator_id ของโพสต์
         const { data: taskData, error: taskError } = await supabase
             .from('tasks')
             .select('creator_id')
@@ -131,14 +128,12 @@ const handleDeletePost = async (postId) => {
             return;
         }
 
-        // ตรวจสอบสิทธิ์โดยใช้ currentUserId (ที่ได้จาก public.users)
         if (taskData.creator_id !== currentUserId) {
             alert('คุณไม่มีสิทธิ์ลบโพสต์นี้');
             setLoading(false);
             return;
         }
 
-        // หากผ่านการตรวจสอบสิทธิ์ จะทำการลบ
         const { error: deleteError } = await supabase
             .from('tasks')
             .delete()
@@ -148,7 +143,6 @@ const handleDeletePost = async (postId) => {
             console.error('Error deleting post from Supabase:', deleteError);
             alert('เกิดข้อผิดพลาดในการลบโพสต์');
         } else {
-            // อัปเดต state เมื่อการลบสำเร็จ
             setTasks(prevTasks => prevTasks.filter(task => task.id !== postId));
             alert('โพสต์ถูกลบสำเร็จ');
         }
@@ -255,6 +249,61 @@ const handleDeletePost = async (postId) => {
         }
     };
 
+    // ฟังก์ชันสำหรับรับภารกิจ
+    const handleAcceptTask = (taskId, taskTitle) => {
+        if (!currentUserId) {
+            alert('กรุณาเข้าสู่ระบบก่อนรับภารกิจ');
+            return;
+        }
+        setSelectedTaskId(taskId);
+        setSelectedTaskTitle(taskTitle);
+        setShowAcceptModal(true);
+    };
+
+    const confirmAcceptTask = async () => {
+        setAccepting(true);
+        
+        try {
+            // ตรวจสอบว่าผู้ใช้รับภารกิจนี้แล้วหรือยัง
+            const { data: existingApplication } = await supabase
+                .from('task_applications')
+                .select('id')
+                .eq('task_id', selectedTaskId)
+                .eq('user_id', currentUserId)
+                .single();
+
+            if (existingApplication) {
+                alert('คุณได้รับภารกิจนี้ไปแล้ว');
+                setShowAcceptModal(false);
+                setAccepting(false);
+                return;
+            }
+
+            // บันทึกการรับภารกิจ
+            const { error } = await supabase
+                .from('task_applications')
+                .insert({
+                    task_id: selectedTaskId,
+                    user_id: currentUserId,
+                    status: 'applied',
+                    applied_at: new Date().toISOString()
+                });
+
+            if (error) {
+                console.error('Error applying for task:', error);
+                alert('เกิดข้อผิดพลาดในการรับภารกิจ: ' + error.message);
+            } else {
+                alert('รับภารกิจเรียบร้อยแล้ว!');
+                setShowAcceptModal(false);
+            }
+        } catch (error) {
+            console.error('Unexpected error:', error);
+            alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
+        } finally {
+            setAccepting(false);
+        }
+    };
+
     return (
         <>
             <Navbar onLogout={() => {
@@ -275,13 +324,11 @@ const handleDeletePost = async (postId) => {
                             {tasks.map(task => {
                                 const imgs = toArray(task.image_urls);
                                 const urgency = (task.urgency || 'ไม่ด่วน').trim();
-                                // เพิ่มเงื่อนไขเพื่อตรวจสอบว่าผู้ใช้ปัจจุบันเป็นเจ้าของโพสต์หรือไม่
                                 const isOwner = currentUserId && task.creator_id === currentUserId;
 
                                 return (
                                     <div key={task.id} style={styles.card}>
                                         <div style={styles.cardDotWrap}>
-                                            {/* แสดงเมนูแก้ไข/ลบ เฉพาะเมื่อเป็นเจ้าของโพสต์ หรือเป็น Admin */}
                                             {(isOwner || isUserAdmin) && (
                                                 <button
                                                     type="button"
@@ -292,7 +339,6 @@ const handleDeletePost = async (postId) => {
                                                 </button>
                                             )}
 
-                                            {/* แสดงปุ่ม "รายงานปัญหา" ถ้าไม่ใช่เจ้าของโพสต์และไม่ใช่ Admin */}
                                             {!(isOwner || isUserAdmin) && (
                                                 <button
                                                     type="button"
@@ -327,8 +373,6 @@ const handleDeletePost = async (postId) => {
                                                             </button>
                                                         </>
                                                     )}
-                                                    {/* แสดงปุ่มรายงานปัญหาในเมนูสำหรับกรณีที่ไม่ใช่เจ้าของ แต่เปิดเมนูได้ (ตอนนี้ยังไม่มีกรณีนี้) */}
-                                                    {/* หรือสามารถย้ายปุ่มรายงานปัญหาไปไว้ในตำแหน่งที่แสดงเสมอได้เลย */}
                                                 </div>
                                             )}
                                         </div>
@@ -391,8 +435,20 @@ const handleDeletePost = async (postId) => {
                                         </div>
 
                                         <div style={styles.btnRow}>
-                                            <button type="button" style={styles.secondaryBtn}>ดูรายละเอียด</button>
-                                            <button type="button" style={styles.primaryBtn}>รับภารกิจ</button>
+                                            <button 
+                                                type="button" 
+                                                style={styles.secondaryBtn}
+                                                onClick={() => navigate(`/task/accept/${task.id}`)}
+                                            >
+                                                ดูรายละเอียด
+                                            </button>
+                                            <button 
+                                                type="button" 
+                                                style={styles.primaryBtn}
+                                                onClick={() => handleAcceptTask(task.id, task.title)}
+                                            >
+                                                รับภารกิจ
+                                            </button>
                                         </div>
                                     </div>
                                 );
@@ -474,6 +530,73 @@ const handleDeletePost = async (postId) => {
                                     {reportStatus}
                                 </div>
                             )}
+                        </div>
+                    </div>
+                )}
+
+                {showAcceptModal && (
+                    <div style={styles.popupOverlay}>
+                        <div style={{...styles.popup, maxWidth: '420px', padding: '32px 28px'}}>
+                            <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', marginBottom: '20px'}}>
+                                <div style={{
+                                    width: '60px',
+                                    height: '60px',
+                                    borderRadius: '50%',
+                                    backgroundColor: '#10b981',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontSize: '24px',
+                                    color: '#ffffff',
+                                    marginBottom: '16px'
+                                }}>
+                                    ✓
+                                </div>
+                                <h2 style={{margin: 0, fontSize: '22px', fontWeight: '700', color: '#0f172a'}}>ยืนยันการรับภารกิจ</h2>
+                            </div>
+                            
+                            <p style={{color: '#64748b', marginBottom: '24px', fontSize: '16px', lineHeight: '1.5'}}>
+                                คุณต้องการรับภารกิจ "<strong>{selectedTaskTitle}</strong>" ใช่หรือไม่?
+                            </p>
+                            
+                            <div style={{display: 'flex', gap: '12px', justifyContent: 'center'}}>
+                                <button 
+                                    style={{
+                                        background: '#f1f5f9',
+                                        color: '#475569',
+                                        border: '1px solid #e2e8f0',
+                                        borderRadius: '10px',
+                                        padding: '12px 24px',
+                                        fontWeight: '600',
+                                        fontSize: '14px',
+                                        cursor: 'pointer',
+                                        transition: 'all 0.2s ease'
+                                    }} 
+                                    onClick={() => setShowAcceptModal(false)}
+                                    disabled={accepting}
+                                >
+                                    ยกเลิก
+                                </button>
+                                <button 
+                                    style={{
+                                        background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                                        color: '#ffffff',
+                                        border: 'none',
+                                        borderRadius: '10px',
+                                        padding: '12px 28px',
+                                        fontWeight: '700',
+                                        fontSize: '14px',
+                                        cursor: 'pointer',
+                                        boxShadow: '0 4px 12px rgba(16, 185, 129, 0.3)',
+                                        transition: 'all 0.2s ease',
+                                        opacity: accepting ? 0.7 : 1
+                                    }} 
+                                    onClick={confirmAcceptTask}
+                                    disabled={accepting}
+                                >
+                                    {accepting ? 'กำลังรับภารกิจ...' : 'ยืนยันรับภารกิจ'}
+                                </button>
+                            </div>
                         </div>
                     </div>
                 )}
@@ -639,9 +762,6 @@ const styles = {
         display: 'flex',
         alignItems: 'center',
         gap: '8px'
-    },
-    reportMenuBtnHover: {
-        background: '#fda4a4',
     },
     subtitle: { fontSize: '18px', color: '#374151' },
     popupOverlay: {

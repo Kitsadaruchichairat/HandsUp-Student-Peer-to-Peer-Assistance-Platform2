@@ -9,6 +9,7 @@ export default function Navbar({ onLogout }) {
       <div style={styles.menu}>
         <Link to="/home" style={styles.menuItem}>กระดานภารกิจ</Link>
         <Link to="/post-task" style={styles.menuItem}>โพสต์ภารกิจ</Link>
+        <Link to="/my-tasks" style={styles.menuItem}>ภารกิจของฉัน</Link>
         <Link to="/rewards" style={styles.menuItem}>แต้ม & รางวัล</Link>
         <Link to="/profile" style={styles.menuItem}>โปรไฟล์</Link>
       </div>
@@ -45,6 +46,9 @@ const styles = {
     fontSize: '16px',
     cursor: 'pointer',
     textDecoration: 'none',
+    padding: '8px 12px',
+    borderRadius: '6px',
+    transition: 'background-color 0.2s ease',
   },
   right: {
     display: 'flex',
