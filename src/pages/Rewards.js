@@ -31,13 +31,13 @@ export default function Rewards() {
   };
 
   const fetchUserPoints = async () => {
-    const email = localStorage.getItem('user_email')
-    if (!email) return
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return
     try {
       const { data, error } = await supabase
         .from('users')
         .select('points')
-        .eq('email', email)
+        .eq('auth_id', user.id)
         .single()
       if (error) {
         console.error('Error fetching user points:', error)
@@ -50,14 +50,28 @@ export default function Rewards() {
   }
 
   const fetchRewardHistory = async () => {
-    const email = localStorage.getItem('user_email')
-    if (!email) return
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return
     try {
+      // 1. ดึง user ID จากตาราง users ด้วย auth_id
+      const { data: userProfile, error: profileError } = await supabase
+        .from('users')
+        .select('id')
+        .eq('auth_id', user.id)
+        .single()
+
+      if (profileError || !userProfile) {
+        console.error('Error fetching user profile ID:', profileError)
+        return
+      }
+
+      // 2. ใช้ user_id ที่ถูกต้องเพื่อดึงข้อมูลประวัติ
       const { data, error } = await supabase
-        .from('reward_history')
-        .select('reward_id, created_at, rewards(name)')
-        .eq('user_email', email)
-        .order('created_at', { ascending: false })
+        .from('user_rewards')
+        .select('reward_id, redeemed_at, rewards(name)')
+        // ✅ แก้ไขให้ใช้ id จาก userProfile
+        .eq('user_id', userProfile.id)
+        .order('redeemed_at', { ascending: false })
       if (error) {
         console.error('Error fetching reward history:', error)
       } else {
@@ -81,24 +95,44 @@ export default function Rewards() {
       return
     }
 
-    const email = localStorage.getItem('user_email')
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
+      console.error('User not logged in.')
+      return
+    }
 
     try {
+      // 1. ดึง user ID จากตาราง users ด้วย auth_id
+      const { data: userProfile, error: profileError } = await supabase
+        .from('users')
+        .select('id')
+        .eq('auth_id', user.id)
+        .single()
+
+      if (profileError || !userProfile) {
+        console.error('Error fetching user profile ID:', profileError)
+        setRedeemError('ไม่พบข้อมูลผู้ใช้ในระบบ')
+        return
+      }
+
+      // 2. ใช้ user_id จาก userProfile ในการบันทึกข้อมูล
       const { error: historyError } = await supabase
-        .from('reward_history')
+        .from('user_rewards')
         .insert({
-          user_email: email,
+          user_id: userProfile.id, // ✅ แก้ไขให้ใช้ id จากตาราง users
           reward_id: reward.id,
-          created_at: new Date().toISOString()
+          redeemed_at: new Date().toISOString()
         })
       if (historyError) throw historyError
 
+      // 3. ใช้ auth_id ในการอัปเดตแต้มของผู้ใช้
       const { error: userError } = await supabase
         .from('users')
         .update({ points: userPoints - reward.points_required })
-        .eq('email', email)
+        .eq('auth_id', user.id)
       if (userError) throw userError
 
+      // 4. อัปเดตจำนวนรางวัลที่เหลือ
       const { error: rewardError } = await supabase
         .from('rewards')
         .update({ quantity_available: reward.quantity_available - 1 })
@@ -275,22 +309,41 @@ export default function Rewards() {
                 </button>
               </div>
               <div style={styles.modalBody}>
-                {rewardHistory.length === 0 ? (
-                  <div style={styles.emptyHistory}>
-                    <p style={styles.emptyHistoryText}>ยังไม่มีประวัติการแลกรางวัล</p>
-                  </div>
-                ) : (
-                  <div style={styles.historyList}>
-                    {rewardHistory.map((h, idx) => (
-                      <div key={idx} style={styles.historyItem}>
-                        <div style={styles.historyItemContent}>
-                          <h4 style={styles.historyItemName}>{h.rewards?.name || '-'}</h4>
-                          <p style={styles.historyItemDate}>
-                            แลกเมื่อ: {new Date(h.created_at).toLocaleString('th-TH')}
-                          </p>
-                        </div>
+                // แก้ไขโค้ดใน Rewards.js ให้เป็นแบบนี้
+                {/* History Modal */}
+                {historyOpen && (
+                  <div style={styles.modalOverlay}>
+                    <div style={styles.modernModal}>
+                      <div style={styles.modalHeader}>
+                        <h3 style={styles.modalTitle}>ประวัติการแลกรางวัล</h3>
+                        <button
+                          style={styles.closeButton}
+                          onClick={() => setHistoryOpen(false)}
+                        >
+                          ×
+                        </button>
                       </div>
-                    ))}
+                      <div style={styles.modalBody}>
+                        {rewardHistory.length === 0 ? (
+                          <div style={styles.emptyHistory}>
+                            <p style={styles.emptyHistoryText}>ยังไม่มีประวัติการแลกรางวัล</p>
+                          </div>
+                        ) : (
+                          <div style={styles.historyList}>
+                            {rewardHistory.map((h, idx) => (
+                              <div key={idx} style={styles.historyItem}>
+                                <div style={styles.historyItemContent}>
+                                  <h4 style={styles.historyItemName}>{h.rewards?.name || '-'}</h4>
+                                  <p style={styles.historyItemDate}>
+                                    แลกเมื่อ: {new Date(h.redeemed_at).toLocaleString('th-TH')}
+                                  </p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
