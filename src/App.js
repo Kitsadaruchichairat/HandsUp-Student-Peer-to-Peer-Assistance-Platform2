@@ -13,7 +13,7 @@ import AdminHome from './pages/AdminHome';
 import AdminRewards from './pages/AdminRewards';
 import AdminReport from './pages/AdminReport';
 import EditPost from './pages/EditPost';  // เพิ่มการนำเข้า EditPost
-
+import MyTasks from './pages/MyTasks';
 export default function App() {
   return (
     <BrowserRouter>
@@ -25,12 +25,13 @@ export default function App() {
         <Route path="/rewards" element={<Rewards />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/post-task" element={<PostTask />} />
-        <Route path="/verify" element={<VerifyCitizen />} />
-        <Route path="/editpost/:id" element={<EditPost />} />
+        <Route path="/vrify" element={<VerifyCitizen />} />
+e        <Route path="/editpost/:id" element={<EditPost />} />
+        <Route path="/my-tasks" element={<MyTasks/>} />
 
         {/* Routes สำหรับ Admin Login */}
         <Route path="/Admin" element={<AdminLogin />} />
-        
+
         {/* Routes ที่ใช้ AdminLayout และมี Sidebar */}
         <Route element={<AdminLayout />}>
           <Route path="/HomeAdmin" element={<AdminHome />} />
