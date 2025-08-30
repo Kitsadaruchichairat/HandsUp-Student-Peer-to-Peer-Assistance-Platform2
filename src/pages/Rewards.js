@@ -11,6 +11,13 @@ export default function Rewards() {
   const [rewardHistory, setRewardHistory] = useState([])
   const [redeemError, setRedeemError] = useState('')
   const [showInsufficientPoints, setShowInsufficientPoints] = useState(false)
+  const [showRewardDetailsModal, setShowRewardDetailsModal] = useState(false)
+  const [selectedRewardDetails, setSelectedRewardDetails] = useState(null)
+
+  const handleOpenRewardDetails = (historyItem) => {
+    setSelectedRewardDetails(historyItem)
+    setShowRewardDetailsModal(true)
+  }
 
   useEffect(() => {
     fetchRewards()
@@ -19,7 +26,7 @@ export default function Rewards() {
 
   const fetchRewards = async () => {
     try {
-      const { data, error } = await supabase.from('rewards').select('*, category');
+      const { data, error } = await supabase.from('rewards').select('*, category, suppliers(name)');
       if (error) {
         console.error('Error fetching rewards:', error);
       } else {
@@ -53,7 +60,6 @@ export default function Rewards() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return
     try {
-      // 1. ดึง user ID จากตาราง users ด้วย auth_id
       const { data: userProfile, error: profileError } = await supabase
         .from('users')
         .select('id')
@@ -65,11 +71,9 @@ export default function Rewards() {
         return
       }
 
-      // 2. ใช้ user_id ที่ถูกต้องเพื่อดึงข้อมูลประวัติ
       const { data, error } = await supabase
         .from('user_rewards')
-        .select('reward_id, redeemed_at, rewards(name)')
-        // ✅ แก้ไขให้ใช้ id จาก userProfile
+        .select('redeemed_at, rewards(*, suppliers(name))') // **แก้ไขบรรทัดนี้**
         .eq('user_id', userProfile.id)
         .order('redeemed_at', { ascending: false })
       if (error) {
@@ -102,7 +106,6 @@ export default function Rewards() {
     }
 
     try {
-      // 1. ดึง user ID จากตาราง users ด้วย auth_id
       const { data: userProfile, error: profileError } = await supabase
         .from('users')
         .select('id')
@@ -115,24 +118,21 @@ export default function Rewards() {
         return
       }
 
-      // 2. ใช้ user_id จาก userProfile ในการบันทึกข้อมูล
       const { error: historyError } = await supabase
         .from('user_rewards')
         .insert({
-          user_id: userProfile.id, // ✅ แก้ไขให้ใช้ id จากตาราง users
+          user_id: userProfile.id,
           reward_id: reward.id,
           redeemed_at: new Date().toISOString()
         })
       if (historyError) throw historyError
 
-      // 3. ใช้ auth_id ในการอัปเดตแต้มของผู้ใช้
       const { error: userError } = await supabase
         .from('users')
         .update({ points: userPoints - reward.points_required })
         .eq('auth_id', user.id)
       if (userError) throw userError
 
-      // 4. อัปเดตจำนวนรางวัลที่เหลือ
       const { error: rewardError } = await supabase
         .from('rewards')
         .update({ quantity_available: reward.quantity_available - 1 })
@@ -157,7 +157,6 @@ export default function Rewards() {
     <>
       <Navbar />
       <div style={styles.page}>
-        {/* Hero Banner - ปรับปรุงใหม่ */}
         <div style={styles.heroBanner}>
           <img
             src={shopImage}
@@ -182,14 +181,12 @@ export default function Rewards() {
         </div>
 
         <div style={styles.container}>
-          {/* History Button */}
           <div style={styles.actionBar}>
             <button style={styles.historyBtn} onClick={handleOpenHistory}>
               ดูประวัติการแลกรางวัล
             </button>
           </div>
 
-          {/* Filter Section */}
           <div style={styles.filterSection}>
             <div style={styles.filterBar}>
               {categories.map(cat => (
@@ -210,7 +207,6 @@ export default function Rewards() {
             </div>
           </div>
 
-          {/* Success/Error Messages */}
           {redeemError && (
             <div style={{
               ...styles.alertMessage,
@@ -222,7 +218,6 @@ export default function Rewards() {
             </div>
           )}
 
-          {/* Rewards Grid */}
           <div style={styles.rewardsGrid}>
             {filteredRewards.length === 0 && (
               <div style={styles.emptyState}>
@@ -241,6 +236,7 @@ export default function Rewards() {
                 )}
                 <div style={styles.cardContent}>
                   <h3 style={styles.rewardName}>{r.name}</h3>
+                  <p style={styles.rewardSupplier}>ผู้สนับสนุน: {r.suppliers?.name}</p>
                   <p style={styles.rewardDesc}>{r.description}</p>
                   <div style={styles.rewardMeta}>
                     <div style={styles.pointsBadge}>
@@ -267,7 +263,6 @@ export default function Rewards() {
           </div>
         </div>
 
-        {/* Insufficient Points Modal */}
         {showInsufficientPoints && (
           <div style={styles.modalOverlay}>
             <div style={styles.modernModal}>
@@ -295,10 +290,9 @@ export default function Rewards() {
           </div>
         )}
 
-        {/* History Modal */}
         {historyOpen && (
           <div style={styles.modalOverlay}>
-            <div style={styles.modernModal}>
+            <div style={{ ...styles.modernModal, maxHeight: '90vh' }}>
               <div style={styles.modalHeader}>
                 <h3 style={styles.modalTitle}>ประวัติการแลกรางวัล</h3>
                 <button
@@ -308,44 +302,78 @@ export default function Rewards() {
                   ×
                 </button>
               </div>
-              <div style={styles.modalBody}>
-                // แก้ไขโค้ดใน Rewards.js ให้เป็นแบบนี้
-                {/* History Modal */}
-                {historyOpen && (
-                  <div style={styles.modalOverlay}>
-                    <div style={styles.modernModal}>
-                      <div style={styles.modalHeader}>
-                        <h3 style={styles.modalTitle}>ประวัติการแลกรางวัล</h3>
-                        <button
-                          style={styles.closeButton}
-                          onClick={() => setHistoryOpen(false)}
-                        >
-                          ×
-                        </button>
+              <div style={{ ...styles.modalBody, maxHeight: 'calc(90vh - 80px)' }}>
+                {rewardHistory.length === 0 ? (
+                  <div style={styles.emptyHistory}>
+                    <p style={styles.emptyHistoryText}>ยังไม่มีประวัติการแลกรางวัล</p>
+                  </div>
+                ) : (
+                  <div style={styles.historyList}>
+                    {rewardHistory.map((h, idx) => (
+                      <div
+                        key={idx}
+                        style={{ ...styles.historyItem, cursor: 'pointer' }}
+                        onClick={() => handleOpenRewardDetails(h)}
+                      >
+                        <div style={styles.historyItemContent}>
+                          <h4 style={styles.historyItemName}>{h.rewards?.name || '-'}</h4>
+                          <p style={styles.historyItemDate}>
+                            แลกเมื่อ: {new Date(h.redeemed_at).toLocaleString('th-TH')}
+                          </p>
+                        </div>
+                        <div style={styles.historyItemAction}>
+                           <button style={styles.detailButton}>ดูรายละเอียด</button>
+                        </div>
                       </div>
-                      <div style={styles.modalBody}>
-                        {rewardHistory.length === 0 ? (
-                          <div style={styles.emptyHistory}>
-                            <p style={styles.emptyHistoryText}>ยังไม่มีประวัติการแลกรางวัล</p>
-                          </div>
-                        ) : (
-                          <div style={styles.historyList}>
-                            {rewardHistory.map((h, idx) => (
-                              <div key={idx} style={styles.historyItem}>
-                                <div style={styles.historyItemContent}>
-                                  <h4 style={styles.historyItemName}>{h.rewards?.name || '-'}</h4>
-                                  <p style={styles.historyItemDate}>
-                                    แลกเมื่อ: {new Date(h.redeemed_at).toLocaleString('th-TH')}
-                                  </p>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
+                    ))}
                   </div>
                 )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {showRewardDetailsModal && selectedRewardDetails && (
+          <div style={styles.modalOverlay}>
+            <div style={{ ...styles.modernModal, maxWidth: 800, maxHeight: '90vh' }}>
+              <div style={styles.modalHeader}>
+                <h3 style={styles.modalTitle}>รายละเอียดรางวัล</h3>
+                <button
+                  style={styles.closeButton}
+                  onClick={() => setShowRewardDetailsModal(false)}
+                >
+                  ×
+                </button>
+              </div>
+              <div style={{ ...styles.modalBody, maxHeight: 'calc(90vh - 80px)' }}>
+                <div style={{ textAlign: 'center', marginBottom: 20 }}>
+                  {selectedRewardDetails.rewards?.image_url && (
+                    <img
+                      src={`https://plbzttdamhkttwbpwknu.supabase.co/storage/v1/object/public/images/${selectedRewardDetails.rewards.image_url}`}
+                      alt={selectedRewardDetails.rewards.name}
+                      style={styles.detailImage}
+                    />
+                  )}
+                </div>
+                <div style={styles.detailContent}>
+                  <h4 style={styles.detailTitle}>{selectedRewardDetails.rewards?.name}</h4>
+                  <p style={styles.detailSupplier}>ผู้สนับสนุน: {selectedRewardDetails.rewards?.suppliers?.name}</p> {/* **เพิ่มบรรทัดนี้** */}
+                  <p style={styles.detailDate}>
+                    แลกเมื่อ: {new Date(selectedRewardDetails.redeemed_at).toLocaleString('th-TH')}
+                  </p>
+                  <p style={styles.detailDescription}>
+                    {selectedRewardDetails.rewards?.description}
+                  </p>
+                  <div style={styles.detailMeta}>
+                    <div style={{ ...styles.pointsBadge, background: '#f57c00' }}>
+                      <span style={styles.pointsIcon}>★</span>
+                      {selectedRewardDetails.rewards?.points_required.toLocaleString()} แต้ม
+                    </div>
+                    <div style={styles.rewardCategoryBadge}>
+                      ประเภท: {selectedRewardDetails.rewards?.category}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -376,14 +404,13 @@ const styles = {
     fontWeight: '600',
     border: '1px solid #b2ebf2'
   },
-  // Hero Banner - ปรับใหม่ให้รูปภาพเป็นองค์ประกอบหลัก
   heroBanner: {
     position: 'relative',
     height: '220px',
     overflow: 'hidden',
     marginBottom: 32,
     boxShadow: '0 8px 32px rgba(192, 83, 148, 0.2)',
-    borderRadius: '0 0 30px 30px', // ทำให้มุมโค้งเฉพาะด้านล่าง
+    borderRadius: '0 0 30px 30px',
   },
   bannerImage: {
     position: 'absolute',
@@ -462,14 +489,11 @@ const styles = {
     color: 'rgba(255,255,255,0.9)',
     marginTop: 2
   },
-
   container: {
     maxWidth: 1200,
     margin: '0 auto',
     padding: '0 20px'
   },
-
-  // Action Bar
   actionBar: {
     display: 'flex',
     justifyContent: 'flex-end',
@@ -487,8 +511,6 @@ const styles = {
     transition: 'all 0.3s ease',
     boxShadow: '0 2px 8px rgba(60,72,88,0.08)'
   },
-
-  // Filter Section
   filterSection: {
     marginBottom: 32
   },
@@ -508,8 +530,6 @@ const styles = {
     transition: 'all 0.3s ease',
     whiteSpace: 'nowrap'
   },
-
-  // Alert Message
   alertMessage: {
     padding: 16,
     borderRadius: 12,
@@ -518,8 +538,6 @@ const styles = {
     fontSize: 16,
     boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
   },
-
-  // Rewards Grid
   rewardsGrid: {
     display: 'grid',
     gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
@@ -543,8 +561,6 @@ const styles = {
     fontSize: 16,
     color: '#6b7280'
   },
-
-  // Reward Card
   rewardCard: {
     background: '#fff',
     borderRadius: 16,
@@ -576,15 +592,12 @@ const styles = {
     marginBottom: 8
   },
   pointsBadge: {
-    // กำหนดขนาดคงที่สำหรับกล่องคะแนน
-    minWidth: 100, // ความกว้างขั้นต่ำ (เช่น สำหรับ 50 คะแนน)
-    maxWidth: 120, // ความกว้างสูงสุด (เช่น สำหรับ 1,500 คะแนน)
-    height: 30, // กำหนดความสูงให้คงที่
-
+    minWidth: 100,
+    maxWidth: 120,
+    height: 30,
     display: 'flex',
     alignItems: 'center',
-    justifyContent: 'center', // จัดเนื้อหาให้อยู่ตรงกลาง
-
+    justifyContent: 'center',
     padding: '4px 8px',
     background: '#1976d2',
     color: '#fff',
@@ -616,8 +629,6 @@ const styles = {
     cursor: 'pointer',
     transition: 'all 0.3s ease'
   },
-
-  // Modern Modal
   modalOverlay: {
     position: 'fixed',
     top: 0,
@@ -693,8 +704,6 @@ const styles = {
     fontWeight: 'bold',
     cursor: 'pointer'
   },
-
-  // History Styles
   emptyHistory: {
     textAlign: 'center',
     padding: '40px 20px',
@@ -711,12 +720,17 @@ const styles = {
   },
   historyItem: {
     display: 'flex',
-    alignItems: 'flex-start',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 16,
     padding: 16,
     background: '#f8fafc',
     borderRadius: 12,
-    border: '1px solid #e2e8f0'
+    border: '1px solid #e2e8f0',
+    transition: 'background-color 0.3s ease',
+    ':hover': {
+      backgroundColor: '#f1f5f9'
+    }
   },
   historyItemContent: {
     flex: 1
@@ -731,5 +745,56 @@ const styles = {
     fontSize: 14,
     color: '#6b7280',
     margin: 0
+  },
+  historyItemAction: {
+    flexShrink: 0
+  },
+  detailButton: {
+    background: '#e3f2fd',
+    color: '#1976d2',
+    border: 'none',
+    borderRadius: 8,
+    padding: '8px 16px',
+    fontSize: 14,
+    fontWeight: '600',
+    cursor: 'pointer',
+    transition: 'background 0.3s ease'
+  },
+  detailImage: {
+    width: '100%',
+    maxHeight: 250,
+    borderRadius: 12,
+    objectFit: 'cover'
+  },
+  detailContent: {
+    paddingTop: 16
+  },
+  detailTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#1976d2',
+    marginBottom: 8,
+    lineHeight: 1.3
+  },
+  detailDate: {
+    fontSize: 16,
+    color: '#6b7280',
+    marginBottom: 16
+  },
+  detailDescription: {
+    fontSize: 18,
+    color: '#374151',
+    lineHeight: 1.6,
+    marginBottom: 24
+  },
+  detailMeta: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 12
+  },
+  detailSupplier: {
+    fontSize: 16,
+    color: '#6b7280',
+    marginBottom: 8,
   }
-}
+};
