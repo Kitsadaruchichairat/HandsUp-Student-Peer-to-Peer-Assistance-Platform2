@@ -11,6 +11,7 @@ export default function TaskAccept() {
     const [task, setTask] = useState(null);
     const [loading, setLoading] = useState(true);
     const [currentUserId, setCurrentUserId] = useState(null);
+    const [currentUserName, setCurrentUserName] = useState(''); // เพิ่มชื่อผู้ใช้
     const [showAcceptModal, setShowAcceptModal] = useState(false);
     const [accepting, setAccepting] = useState(false);
     const [taskDetails, setTaskDetails] = useState(null);
@@ -47,15 +48,42 @@ export default function TaskAccept() {
 
             const { data: userData } = await supabase
                 .from('users')
-                .select('id')
+                .select('id, name') // เพิ่ม name
                 .eq('auth_id', user.id)
                 .single();
 
             if (userData) {
                 setCurrentUserId(userData.id);
+                setCurrentUserName(userData.name || 'ผู้ใช้'); // เก็บชื่อผู้ใช้
             }
         } catch (error) {
             console.error('Error fetching current user:', error);
+        }
+    };
+
+    // ฟังก์ชันส่งการแจ้งเตือน
+    const createNotification = async (taskId, creatorId, applicantName, taskTitle) => {
+        try {
+            const { error } = await supabase
+                .from('notifications')
+                .insert({
+                    user_id: creatorId,
+                    type: 'task_application',
+                    title: 'มีคนรับภารกิจของคุณ',
+                    message: `${applicantName} ได้รับภารกิจ "${taskTitle}" ของคุณแล้ว`,
+                    data: {
+                        task_id: taskId,
+                        applicant_name: applicantName
+                    },
+                    is_read: false,
+                    created_at: new Date().toISOString()
+                });
+
+            if (error) {
+                console.error('Error creating notification:', error);
+            }
+        } catch (error) {
+            console.error('Error creating notification:', error);
         }
     };
 
@@ -107,6 +135,14 @@ export default function TaskAccept() {
                 console.error('Error applying for task:', error);
                 alert('เกิดข้อผิดพลาดในการรับภารกิจ');
             } else {
+                // ส่งการแจ้งเตือนไปหาเจ้าของภารกิจ
+                await createNotification(
+                    id,
+                    task.creator_id,
+                    currentUserName,
+                    task.title
+                );
+
                 alert('รับภารกิจเรียบร้อยแล้ว!');
                 setShowAcceptModal(false);
                 // อาจจะ redirect ไปหน้าภารกิจของฉัน

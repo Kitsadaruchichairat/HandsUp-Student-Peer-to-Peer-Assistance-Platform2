@@ -1,11 +1,226 @@
-import React from 'react'
-import { Link } from 'react-router-dom'
+import React, { useState, useEffect, useRef } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import logo from '../asset/logoweb.png'
+import supabase from '../supabaseClient'
 
 export default function Navbar({ onLogout }) {
+  const navigate = useNavigate();
+  const [notificationCount, setNotificationCount] = useState(0);
+  const [currentUserId, setCurrentUserId] = useState(null);
+  // เพิ่มส่วนใหม่สำหรับ dropdown
+  const [notifications, setNotifications] = useState([]);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [loadingNotifications, setLoadingNotifications] = useState(false);
+  const dropdownRef = useRef(null);
+
+  // ฟังก์ชันดึงจำนวนการแจ้งเตือน (เดิม)
+  const fetchNotificationCount = async () => {
+    try {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error || !user) return;
+
+      const { data: userData } = await supabase
+        .from('users')
+        .select('id')
+        .eq('auth_id', user.id)
+        .single();
+
+      if (userData) {
+        setCurrentUserId(userData.id);
+        
+        const { count, error: countError } = await supabase
+          .from('notifications')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', userData.id)
+          .eq('is_read', false);
+
+        if (!countError) {
+          setNotificationCount(count || 0);
+        }
+      }
+    } catch (error) {
+      console.error('Error fetching notification count:', error);
+    }
+  };
+
+  // ฟังก์ชันใหม่: ดึงการแจ้งเตือนสำหรับ dropdown
+  const fetchNotifications = async () => {
+    if (!currentUserId || loadingNotifications) return;
+    
+    setLoadingNotifications(true);
+    try {
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', currentUserId)
+        .order('created_at', { ascending: false })
+        .limit(10);
+
+      if (!error) {
+        setNotifications(data || []);
+      }
+    } catch (error) {
+      console.error('Error fetching notifications:', error);
+    } finally {
+      setLoadingNotifications(false);
+    }
+  };
+
+  // ฟังก์ชันใหม่: ทำเครื่องหมายว่าอ่านแล้ว
+  const markAsRead = async (notificationId) => {
+    try {
+      const { error } = await supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('id', notificationId);
+
+      if (!error) {
+        setNotifications(prev => 
+          prev.map(notif => 
+            notif.id === notificationId 
+              ? { ...notif, is_read: true }
+              : notif
+          )
+        );
+        setNotificationCount(prev => Math.max(0, prev - 1));
+      }
+    } catch (error) {
+      console.error('Error marking as read:', error);
+    }
+  };
+
+  // ฟังก์ชันใหม่: ทำเครื่องหมายทั้งหมดว่าอ่านแล้ว
+  const markAllAsRead = async () => {
+    if (!currentUserId) return;
+
+    try {
+      const { error } = await supabase
+        .from('notifications')
+        .update({ is_read: true })
+        .eq('user_id', currentUserId)
+        .eq('is_read', false);
+
+      if (!error) {
+        setNotifications(prev => 
+          prev.map(notif => ({ ...notif, is_read: true }))
+        );
+        setNotificationCount(0);
+      }
+    } catch (error) {
+      console.error('Error marking all as read:', error);
+    }
+  };
+
+  // ฟังก์ชันใหม่: จัดการคลิกการแจ้งเตือน
+  const handleNotificationClick = async (notification) => {
+    if (!notification.is_read) {
+      await markAsRead(notification.id);
+    }
+
+    setShowDropdown(false);
+
+    if (notification.type === 'task_application' && notification.data?.task_id) {
+      navigate(`/task-accept/${notification.data.task_id}`);
+    }
+  };
+
+  // ฟังก์ชันใหม่: จัดการคลิกปุ่มกระดิ่ง
+  const handleBellClick = () => {
+    setShowDropdown(!showDropdown);
+    if (!showDropdown) {
+      fetchNotifications();
+    }
+  };
+
+  // ฟังก์ชันใหม่: ปิด dropdown เมื่อคลิกข้างนอก
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setShowDropdown(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
+
+  // ฟังก์ชันใหม่: Format เวลา
+  const formatTime = (dateString) => {
+    const now = new Date();
+    const date = new Date(dateString);
+    const diff = now - date;
+
+    const minutes = Math.floor(diff / 60000);
+    const hours = Math.floor(diff / 3600000);
+    const days = Math.floor(diff / 86400000);
+
+    if (minutes < 1) return 'เมื่อสักครู่';
+    if (minutes < 60) return `${minutes}น`;
+    if (hours < 24) return `${hours}ช`;
+    if (days < 7) return `${days}ว`;
+    
+    return date.toLocaleDateString('th-TH');
+  };
+
+  // ฟังก์ชันใหม่: รับไอคอน
+  const getNotificationIcon = (type) => {
+    switch (type) {
+      case 'task_application':
+        return '✅';
+      case 'task_completed':
+        return '🎉';
+      case 'task_update':
+        return '📝';
+      default:
+        return '🔔';
+    }
+  };
+
+  // Real-time subscription (เดิม) + เพิ่มอัพเดท dropdown
+  useEffect(() => {
+    fetchNotificationCount();
+
+    if (currentUserId) {
+      const subscription = supabase
+        .channel('notifications')
+        .on('postgres_changes', 
+          { 
+            event: 'INSERT', 
+            table: 'notifications',
+            filter: `user_id=eq.${currentUserId}`
+          }, 
+          (payload) => {
+            setNotificationCount(prev => prev + 1);
+            // เพิ่มในรายการ dropdown
+            setNotifications(prev => [payload.new, ...prev.slice(0, 9)]);
+          }
+        )
+        .on('postgres_changes',
+          {
+            event: 'UPDATE',
+            table: 'notifications',
+            filter: `user_id=eq.${currentUserId}`
+          },
+          (payload) => {
+            if (payload.new.is_read && !payload.old.is_read) {
+              setNotificationCount(prev => Math.max(0, prev - 1));
+            }
+          }
+        )
+        .subscribe();
+
+      return () => {
+        subscription.unsubscribe();
+      };
+    }
+  }, [currentUserId]);
+
   return (
     <div style={styles.navbar}>
       <img src={logo} alt="logo" style={styles.logo} />
+      
       <div style={styles.menu}>
         <Link to="/home" style={styles.menuItem}>กระดานภารกิจ</Link>
         <Link to="/post-task" style={styles.menuItem}>โพสต์ภารกิจ</Link>
@@ -13,9 +228,103 @@ export default function Navbar({ onLogout }) {
         <Link to="/rewards" style={styles.menuItem}>แต้ม & รางวัล</Link>
         <Link to="/profile" style={styles.menuItem}>โปรไฟล์</Link>
       </div>
+      
       <div style={styles.right}>
         <input type="text" placeholder="ค้นหา..." style={styles.search} />
-        <button style={styles.bell}>🔔</button>
+        
+        {/* ส่วนที่แก้ใหม่: กระดิ่งพร้อม Dropdown */}
+        <div style={styles.notificationWrapper} ref={dropdownRef}>
+          <button 
+            style={styles.bell} 
+            onClick={handleBellClick}
+            title="การแจ้งเตือน"
+          >
+            🔔
+            {notificationCount > 0 && (
+              <span style={styles.notificationBadge}>
+                {notificationCount > 99 ? '99+' : notificationCount}
+              </span>
+            )}
+          </button>
+
+          {/* Dropdown Menu */}
+          {showDropdown && (
+            <div style={styles.dropdown}>
+              <div style={styles.dropdownHeader}>
+                <h3 style={styles.dropdownTitle}>การแจ้งเตือน</h3>
+                {notificationCount > 0 && (
+                  <button 
+                    style={styles.markAllBtn}
+                    onClick={markAllAsRead}
+                  >
+                    ทำเครื่องหมายทั้งหมด
+                  </button>
+                )}
+              </div>
+
+              <div style={styles.dropdownContent}>
+                {loadingNotifications ? (
+                  <div style={styles.loadingState}>
+                    <div style={styles.spinner}></div>
+                    <p>กำลังโหลด...</p>
+                  </div>
+                ) : notifications.length === 0 ? (
+                  <div style={styles.emptyState}>
+                    <div style={styles.emptyIcon}>🔔</div>
+                    <p style={styles.emptyText}>ไม่มีการแจ้งเตือน</p>
+                    <small style={styles.emptySubtext}>
+                      คุณยังไม่มีการแจ้งเตือนใดๆ
+                    </small>
+                  </div>
+                ) : (
+                  notifications.map((notification) => (
+                    <div 
+                      key={notification.id}
+                      style={{
+                        ...styles.notificationItem,
+                        backgroundColor: notification.is_read ? '#ffffff' : '#f0f9ff'
+                      }}
+                      onClick={() => handleNotificationClick(notification)}
+                    >
+                      <div style={styles.notifIcon}>
+                        {getNotificationIcon(notification.type)}
+                      </div>
+                      <div style={styles.notifContent}>
+                        <div style={styles.notifTitle}>
+                          {notification.title}
+                          {!notification.is_read && (
+                            <div style={styles.unreadDot}></div>
+                          )}
+                        </div>
+                        <div style={styles.notifMessage}>
+                          {notification.message}
+                        </div>
+                        <div style={styles.notifTime}>
+                          {formatTime(notification.created_at)}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {notifications.length > 0 && (
+                <div style={styles.dropdownFooter}>
+                  <button 
+                    style={styles.viewAllBtn}
+                    onClick={() => {
+                      setShowDropdown(false);
+                      navigate('/notifications');
+                    }}
+                  >
+                    ดูการแจ้งเตือนทั้งหมด
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        
         <button style={styles.logout} onClick={onLogout}>ออกจากระบบ</button>
       </div>
     </div>
@@ -34,6 +343,7 @@ const styles = {
   },
   logo: {
     height: '40px',
+    cursor: 'pointer'
   },
   menu: {
     display: 'flex',
@@ -60,6 +370,11 @@ const styles = {
     borderRadius: '5px',
     border: 'none',
     fontSize: '14px',
+    outline: 'none'
+  },
+  // ส่วนใหม่: Notification Wrapper
+  notificationWrapper: {
+    position: 'relative'
   },
   bell: {
     background: 'transparent',
@@ -67,6 +382,177 @@ const styles = {
     color: '#fff',
     fontSize: '18px',
     cursor: 'pointer',
+    position: 'relative',
+    padding: '8px 12px',
+    borderRadius: '6px',
+    transition: 'background-color 0.2s ease'
+  },
+  notificationBadge: {
+    position: 'absolute',
+    top: '4px',
+    right: '6px',
+    backgroundColor: '#EF4444',
+    color: '#ffffff',
+    fontSize: '10px',
+    fontWeight: '700',
+    padding: '2px 6px',
+    borderRadius: '999px',
+    minWidth: '16px',
+    height: '16px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 2px 4px rgba(239, 68, 68, 0.3)',
+    animation: 'pulse 2s infinite'
+  },
+  // ส่วนใหม่: Dropdown Styles
+  dropdown: {
+    position: 'absolute',
+    top: '100%',
+    right: '0',
+    width: '380px',
+    backgroundColor: '#ffffff',
+    borderRadius: '12px',
+    boxShadow: '0 10px 40px rgba(0, 0, 0, 0.15)',
+    border: '1px solid #e5e7eb',
+    marginTop: '8px',
+    overflow: 'hidden',
+    zIndex: 1000
+  },
+  dropdownHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: '16px 20px',
+    borderBottom: '1px solid #f1f5f9',
+    backgroundColor: '#f8fafc'
+  },
+  dropdownTitle: {
+    fontSize: '18px',
+    fontWeight: '700',
+    color: '#0f172a',
+    margin: 0
+  },
+  markAllBtn: {
+    background: 'none',
+    border: 'none',
+    color: '#3b82f6',
+    fontSize: '14px',
+    fontWeight: '600',
+    cursor: 'pointer',
+    padding: '4px 8px',
+    borderRadius: '4px'
+  },
+  dropdownContent: {
+    maxHeight: '400px',
+    overflowY: 'auto'
+  },
+  loadingState: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    padding: '40px 20px',
+    color: '#64748b'
+  },
+  spinner: {
+    width: '24px',
+    height: '24px',
+    border: '2px solid #e5e7eb',
+    borderTop: '2px solid #3b82f6',
+    borderRadius: '50%',
+    animation: 'spin 1s linear infinite',
+    marginBottom: '12px'
+  },
+  emptyState: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    padding: '40px 20px',
+    textAlign: 'center'
+  },
+  emptyIcon: {
+    fontSize: '40px',
+    marginBottom: '12px',
+    opacity: 0.5
+  },
+  emptyText: {
+    fontSize: '16px',
+    fontWeight: '600',
+    color: '#374151',
+    margin: '0 0 8px 0'
+  },
+  emptySubtext: {
+    fontSize: '14px',
+    color: '#9ca3af'
+  },
+  notificationItem: {
+    display: 'flex',
+    padding: '16px 20px',
+    cursor: 'pointer',
+    transition: 'all 0.2s ease',
+    borderBottom: '1px solid #f8fafc'
+  },
+  notifIcon: {
+    fontSize: '20px',
+    width: '40px',
+    height: '40px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#f1f5f9',
+    borderRadius: '50%',
+    marginRight: '12px',
+    flexShrink: 0
+  },
+  notifContent: {
+    flex: 1,
+    minWidth: 0
+  },
+  notifTitle: {
+    fontSize: '14px',
+    fontWeight: '600',
+    color: '#0f172a',
+    marginBottom: '4px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px'
+  },
+  unreadDot: {
+    width: '6px',
+    height: '6px',
+    backgroundColor: '#3b82f6',
+    borderRadius: '50%',
+    flexShrink: 0
+  },
+  notifMessage: {
+    fontSize: '13px',
+    color: '#64748b',
+    lineHeight: '1.4',
+    marginBottom: '4px',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap'
+  },
+  notifTime: {
+    fontSize: '12px',
+    color: '#94a3b8'
+  },
+  dropdownFooter: {
+    padding: '12px 20px',
+    borderTop: '1px solid #f1f5f9',
+    backgroundColor: '#f8fafc',
+    textAlign: 'center'
+  },
+  viewAllBtn: {
+    background: 'none',
+    border: 'none',
+    color: '#3b82f6',
+    fontSize: '14px',
+    fontWeight: '600',
+    cursor: 'pointer',
+    padding: '8px 16px',
+    borderRadius: '6px',
+    width: '100%'
   },
   logout: {
     background: '#EF4444',
@@ -76,5 +562,6 @@ const styles = {
     borderRadius: '5px',
     fontSize: '14px',
     cursor: 'pointer',
+    transition: 'background-color 0.2s ease'
   },
 }
