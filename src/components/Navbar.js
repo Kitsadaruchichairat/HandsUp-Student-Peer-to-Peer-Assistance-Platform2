@@ -119,8 +119,15 @@ export default function Navbar({ onLogout }) {
 
     setShowDropdown(false);
 
-    if (notification.type === 'task_application' && notification.data?.task_id) {
-      navigate(`/task-accept/${notification.data.task_id}`);
+    if (notification.type === 'task_application' && notification.data) {
+      try {
+        const data = JSON.parse(notification.data);
+        if (data.task_id) {
+          navigate(`/task-accept/${data.task_id}`);
+        }
+      } catch (error) {
+        console.error('Error parsing notification data:', error);
+      }
     }
   };
 
@@ -178,7 +185,7 @@ export default function Navbar({ onLogout }) {
     }
   };
 
-  // Real-time subscription (เดิม) + เพิ่มอัพเดท dropdown
+  // Real-time subscription สำหรับการแจ้งเตือนใหม่
   useEffect(() => {
     fetchNotificationCount();
 
@@ -192,9 +199,12 @@ export default function Navbar({ onLogout }) {
             filter: `user_id=eq.${currentUserId}`
           }, 
           (payload) => {
+            console.log('🔔 New notification received:', payload);
             setNotificationCount(prev => prev + 1);
-            // เพิ่มในรายการ dropdown
-            setNotifications(prev => [payload.new, ...prev.slice(0, 9)]);
+            // อัพเดท dropdown ถ้าเปิดอยู่
+            if (showDropdown) {
+              fetchNotifications();
+            }
           }
         )
         .on('postgres_changes',
@@ -204,8 +214,14 @@ export default function Navbar({ onLogout }) {
             filter: `user_id=eq.${currentUserId}`
           },
           (payload) => {
+            console.log('🔔 Notification updated:', payload);
+            // ถ้าทำเครื่องหมายว่าอ่านแล้ว ลดจำนวน
             if (payload.new.is_read && !payload.old.is_read) {
               setNotificationCount(prev => Math.max(0, prev - 1));
+            }
+            // อัพเดท dropdown ถ้าเปิดอยู่
+            if (showDropdown) {
+              fetchNotifications();
             }
           }
         )
@@ -215,7 +231,7 @@ export default function Navbar({ onLogout }) {
         subscription.unsubscribe();
       };
     }
-  }, [currentUserId]);
+  }, [currentUserId, showDropdown]);
 
   return (
     <div style={styles.navbar}>
@@ -405,6 +421,10 @@ const styles = {
     boxShadow: '0 2px 4px rgba(239, 68, 68, 0.3)',
     animation: 'pulse 2s infinite'
   },
+  '@keyframes pulse': {
+    '0%, 100%': { transform: 'scale(1)' },
+    '50%': { transform: 'scale(1.1)' }
+  },
   // ส่วนใหม่: Dropdown Styles
   dropdown: {
     position: 'absolute',
@@ -462,6 +482,10 @@ const styles = {
     borderRadius: '50%',
     animation: 'spin 1s linear infinite',
     marginBottom: '12px'
+  },
+  '@keyframes spin': {
+    '0%': { transform: 'rotate(0deg)' },
+    '100%': { transform: 'rotate(360deg)' }
   },
   emptyState: {
     display: 'flex',

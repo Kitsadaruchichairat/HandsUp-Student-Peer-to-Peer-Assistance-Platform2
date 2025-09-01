@@ -7,18 +7,21 @@ import TaskDetailsModal from '../components/TaskDetailsModal';
 export default function TaskAccept() {
     const { id } = useParams();
     const navigate = useNavigate();
-    
+
     const [task, setTask] = useState(null);
+    const [taskApplication, setTaskApplication] = useState(null);
     const [loading, setLoading] = useState(true);
     const [currentUserId, setCurrentUserId] = useState(null);
-    const [currentUserName, setCurrentUserName] = useState(''); // เพิ่มชื่อผู้ใช้
+    const [currentUserName, setCurrentUserName] = useState('');
     const [showAcceptModal, setShowAcceptModal] = useState(false);
     const [accepting, setAccepting] = useState(false);
-    const [taskDetails, setTaskDetails] = useState(null);
 
-    // ดึงข้อมูลภารกิจ
-    const fetchTask = async () => {
+    console.log("ID from useParams:", id);
+   
+
+    const fetchTaskDetails = async () => {
         try {
+            console.log("Fetching task details for ID:", id);
             const { data, error } = await supabase
                 .from('tasks')
                 .select('*')
@@ -26,128 +29,205 @@ export default function TaskAccept() {
                 .single();
 
             if (error) {
-                console.error('Error fetching task:', error);
+                console.error('Error fetching task details:', error);
                 navigate('/home');
-                return;
+                return null;
             }
-
             setTask(data);
+            console.log("🗂️ fetchTaskDetails -> task:", data);
+            console.log("🔍 Task creator_id:", data?.creator_id);
+            return data;
         } catch (error) {
-            console.error('Unexpected error:', error);
+            console.error('Unexpected error fetching task details:', error);
+            alert('Error in fetchTaskDetails: ' + error);
             navigate('/home');
-        } finally {
-            setLoading(false);
+            return null;
         }
     };
 
-    // ดึงข้อมูลผู้ใช้ปัจจุบัน
+    const fetchTaskApplication = async (userId) => {
+        try {
+            console.log('Checking task application for userId:', userId);
+            const { count, error } = await supabase
+                .from('task_applications')
+                .select('id', { count: 'exact', head: true })
+                .eq('task_id', id)
+                .eq('user_id', userId);
+
+            if (error) {
+                console.error('Error fetching task application:', error);
+                return null;
+            }
+
+            const already = (count ?? 0) > 0;
+            console.log("🔁 fetchTaskApplication -> userId:", userId, "taskId:", id, "count:", count, "already:", already);
+            setTaskApplication(already ? { id: 'exists' } : null);
+            return already ? { id: 'exists' } : null;
+        } catch (error) {
+            console.error('Unexpected error fetching task application:', error);
+            return null;
+        }
+    };
+
     const fetchCurrentUser = async () => {
         try {
             const { data: { user }, error } = await supabase.auth.getUser();
-            if (error || !user) return;
+            if (error || !user) return null;
 
             const { data: userData } = await supabase
                 .from('users')
-                .select('id, name') // เพิ่ม name
+                .select('id, username') // แก้ไข: เปลี่ยน 'name' เป็น 'username'
                 .eq('auth_id', user.id)
                 .single();
-
+            console.log("👤 fetchCurrentUser -> auth.user.id:", user?.id);
+            console.log("👤 fetchCurrentUser -> users.id/username:", userData?.id, userData?.username);
             if (userData) {
                 setCurrentUserId(userData.id);
-                setCurrentUserName(userData.name || 'ผู้ใช้'); // เก็บชื่อผู้ใช้
+                setCurrentUserName(userData.username || 'ผู้ใช้'); // แก้ไข: เปลี่ยน userData.name เป็น userData.username
+                return userData.id;
             }
+            return null;
         } catch (error) {
             console.error('Error fetching current user:', error);
+            alert('Error in fetchCurrentUser: ' + error);
+            return null;
         }
     };
 
-    // ฟังก์ชันส่งการแจ้งเตือน
-    const createNotification = async (taskId, creatorId, applicantName, taskTitle) => {
+    const createNotification = async ({
+        taskId,
+        creatorUserId,
+        applicantUserId,
+        applicantName,
+        taskTitle,
+    }) => {
         try {
-            const { error } = await supabase
-                .from('notifications')
-                .insert({
-                    user_id: creatorId,
-                    type: 'task_application',
-                    title: 'มีคนรับภารกิจของคุณ',
-                    message: `${applicantName} ได้รับภารกิจ "${taskTitle}" ของคุณแล้ว`,
-                    data: {
-                        task_id: taskId,
-                        applicant_name: applicantName
-                    },
-                    is_read: false,
-                    created_at: new Date().toISOString()
-                });
-
+            console.log("🔔 Calling create_task_application_notification function...");
+            const { error } = await supabase.rpc('create_task_application_notification', {
+                _task_id: taskId,
+                _creator_user_id: creatorUserId,
+                _applicant_user_id: applicantUserId,
+                _applicant_name: applicantName,
+                _task_title: taskTitle,
+            });
+    
             if (error) {
-                console.error('Error creating notification:', error);
+                console.error("❌ createNotification function error:", error);
+            } else {
+                console.log("✅ createNotification function called successfully");
             }
-        } catch (error) {
-            console.error('Error creating notification:', error);
+        } catch (e) {
+            console.error('💥 Unexpected error in createNotification:', e);
         }
     };
 
+    // ✅ โค้ดที่แก้ไขแล้ว: ลบเงื่อนไข if/else ออกจาก useEffect
     useEffect(() => {
-        fetchTask();
-        fetchCurrentUser();
+        console.log("useEffect called with id:", id);
+
+        const loadData = async () => {
+            console.log("loadData called");
+            setLoading(true);
+            const userId = await fetchCurrentUser();
+            console.log("userId from fetchCurrentUser:", userId);
+            if (userId) {
+                await fetchTaskDetails();
+                await fetchTaskApplication(userId);
+            }
+            setLoading(false);
+        };
+        
+        loadData();
+        
     }, [id]);
 
-    // ฟังก์ชันรับภารกิจ
-    const handleAcceptTask = () => {
-        setShowAcceptModal(true);
+    const handleAcceptTask = async () => {
+        setAccepting(true);
     };
 
     const confirmAcceptTask = async () => {
-        if (!currentUserId) {
-            alert('กรุณาเข้าสู่ระบบก่อนรับภารกิจ');
+        if (!currentUserId || !task) {
+            alert('กรุณาเข้าสู่ระบบก่อนรับภารกิจ หรือไม่พบข้อมูลภารกิจ');
             return;
         }
 
         setAccepting(true);
-        
-        try {
-            // ตรวจสอบว่าผู้ใช้รับภารกิจนี้แล้วหรือยัง
-            const { data: existingApplication } = await supabase
-                .from('task_applications')
-                .select('id')
-                .eq('task_id', id)
-                .eq('user_id', currentUserId)
-                .single();
 
-            if (existingApplication) {
+        console.log("➡️ confirmAcceptTask START", { currentUserId, task });
+
+        try {
+            const { data: { user }, error: authError } = await supabase.auth.getUser();
+            if (authError || !user) {
+                console.error('User not authenticated:', authError);
+                alert('ไม่สามารถตรวจสอบผู้ใช้ได้ กรุณาเข้าสู่ระบบอีกครั้ง');
+                setAccepting(false);
+                return;
+            }
+            console.log("🔐 session user:", user?.id);
+
+            const { count: existCount, error: existingErr } = await supabase
+                .from('task_applications')
+                .select('id', { count: 'exact', head: true })
+                .eq('user_id', currentUserId)
+                .eq('task_id', id);
+            console.log("🔎 existing application -> existCount:", existCount, "existingErr:", existingErr);
+
+            if ((existCount ?? 0) > 0) {
                 alert('คุณได้รับภารกิจนี้ไปแล้ว');
                 setShowAcceptModal(false);
                 setAccepting(false);
                 return;
             }
 
-            // บันทึกการรับภารกิจ
-            const { error } = await supabase
+            const { data: appliedRow, error: applyErr } = await supabase
                 .from('task_applications')
                 .insert({
                     task_id: id,
                     user_id: currentUserId,
                     status: 'applied',
                     applied_at: new Date().toISOString()
-                });
+                })
+                .select();
 
-            if (error) {
-                console.error('Error applying for task:', error);
+            console.log("📝 insert task_applications -> row:", appliedRow, "error:", applyErr);
+
+            if (applyErr) {
+                console.error('❌ Error applying for task:', applyErr);
                 alert('เกิดข้อผิดพลาดในการรับภารกิจ');
             } else {
-                // ส่งการแจ้งเตือนไปหาเจ้าของภารกิจ
-                await createNotification(
-                    id,
-                    task.creator_id,
-                    currentUserName,
-                    task.title
-                );
+                console.log('👤 Task creator users.id:', task.creator_id);
+                console.log('🔍 Debug task data:', {
+                    taskId: task.id,
+                    creatorUserId: task.creator_id,
+                    applicantUserId: currentUserId,
+                    applicantName: currentUserName,
+                    taskTitle: task.title
+                });
+
+                if (!task.creator_id) {
+                    console.error('❌ task.creator_id is null or undefined!');
+                    alert('ไม่พบข้อมูลเจ้าของภารกิจ');
+                    return;
+                }
+
+                try {
+                    console.log('🔔 Calling createNotification...');
+                    await createNotification({
+                        taskId: task.id,
+                        creatorUserId: task.creator_id,
+                        applicantUserId: currentUserId,
+                        applicantName: currentUserName,
+                        taskTitle: task.title
+                    });
+                    console.log('✅ createNotification completed successfully');
+                } catch (notificationError) {
+                    console.error('❌ Error in createNotification:', notificationError);
+                }
 
                 alert('รับภารกิจเรียบร้อยแล้ว!');
                 setShowAcceptModal(false);
-                // อาจจะ redirect ไปหน้าภารกิจของฉัน
-                // navigate('/my-tasks');
             }
+
         } catch (error) {
             console.error('Unexpected error:', error);
             alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
@@ -216,11 +296,10 @@ export default function TaskAccept() {
                 localStorage.removeItem('supabase.auth.token');
                 window.location.href = '/';
             }} />
-            
+
             <div style={styles.page}>
                 <div style={styles.container}>
-                    {/* ปุ่มกลับ */}
-                    <button 
+                    <button
                         style={styles.backButton}
                         onClick={() => navigate('/home')}
                     >
@@ -228,7 +307,6 @@ export default function TaskAccept() {
                     </button>
 
                     <div style={styles.detailCard}>
-                        {/* สถานะและความเร่งด่วน */}
                         <div style={styles.statusRow}>
                             <span style={styles.statusBadge}>เปิดรับสมัคร</span>
                             <span
@@ -242,14 +320,13 @@ export default function TaskAccept() {
                             </span>
                         </div>
 
-                        {/* รูปภาพ */}
                         {images.length > 0 && (
                             <div style={styles.imageSection}>
                                 <div style={styles.imageGrid}>
                                     {images.map((src, index) => (
-                                        <img 
+                                        <img
                                             key={index}
-                                            src={src} 
+                                            src={src}
                                             alt=""
                                             style={styles.detailImage}
                                         />
@@ -258,16 +335,11 @@ export default function TaskAccept() {
                             </div>
                         )}
 
-                        {/* หัวข้อ */}
                         <h1 style={styles.title}>{task.title}</h1>
-
-                        {/* รายละเอียด */}
                         <div style={styles.section}>
                             <h3 style={styles.sectionTitle}>รายละเอียดภารกิจ</h3>
                             <p style={styles.description}>{task.description}</p>
                         </div>
-
-                        {/* ข้อมูลภารกิจ */}
                         <div style={styles.infoGrid}>
                             <div style={styles.infoItem}>
                                 <span style={styles.infoLabel}>ประเภท</span>
@@ -287,12 +359,11 @@ export default function TaskAccept() {
                             </div>
                         </div>
 
-                        {/* ปุ่มดำเนินการ */}
                         <div style={styles.actionSection}>
                             {!isOwnTask ? (
-                                <button 
+                                <button
                                     style={styles.acceptButton}
-                                    onClick={handleAcceptTask}
+                                    onClick={() => setShowAcceptModal(true)}
                                     disabled={accepting}
                                 >
                                     {accepting ? 'กำลังดำเนินการ...' : 'รับภารกิจนี้'}
@@ -304,7 +375,6 @@ export default function TaskAccept() {
                     </div>
                 </div>
 
-                {/* ป๊อปอัพยืนยันการรับภารกิจ */}
                 {showAcceptModal && (
                     <div style={styles.modalOverlay}>
                         <div style={styles.modal}>
@@ -314,20 +384,20 @@ export default function TaskAccept() {
                                 </div>
                                 <h2 style={styles.modalTitle}>ยืนยันการรับภารกิจ</h2>
                             </div>
-                            
+
                             <p style={styles.modalMessage}>
                                 คุณต้องการรับภารกิจ "<strong>{task.title}</strong>" ใช่หรือไม่?
                             </p>
-                            
+
                             <div style={styles.modalButtons}>
-                                <button 
+                                <button
                                     style={styles.cancelButton}
                                     onClick={() => setShowAcceptModal(false)}
                                     disabled={accepting}
                                 >
                                     ยกเลิก
                                 </button>
-                                <button 
+                                <button
                                     style={styles.confirmButton}
                                     onClick={confirmAcceptTask}
                                     disabled={accepting}

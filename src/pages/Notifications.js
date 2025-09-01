@@ -1,240 +1,405 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
 
-export default function Navbar({ onLogout }) {
+export default function Notifications() {
     const navigate = useNavigate();
-    const location = useLocation();
-    const [notificationCount, setNotificationCount] = useState(0);
+    const [notifications, setNotifications] = useState([]);
+    const [loading, setLoading] = useState(true);
     const [currentUserId, setCurrentUserId] = useState(null);
 
-    // ดึง user ID และนับการแจ้งเตือนที่ยังไม่อ่าน
-    const fetchNotificationCount = async () => {
+    // ดึงข้อมูลผู้ใช้ปัจจุบัน
+    const fetchCurrentUser = async () => {
         try {
             const { data: { user }, error } = await supabase.auth.getUser();
-            if (error || !user) return;
+            if (error || !user) {
+                navigate('/login');
+                return null;
+            }
 
             const { data: userData } = await supabase
                 .from('users')
-                .select('id')
+                .select('id, username') // แก้ไข: เปลี่ยน 'name' เป็น 'username'
                 .eq('auth_id', user.id)
                 .single();
 
             if (userData) {
                 setCurrentUserId(userData.id);
-                
-                // นับการแจ้งเตือนที่ยังไม่อ่าน
-                const { count, error: countError } = await supabase
-                    .from('notifications')
-                    .select('*', { count: 'exact', head: true })
-                    .eq('user_id', userData.id)
-                    .eq('is_read', false);
+                return userData.id;
+            }
+            return null;
+        } catch (error) {
+            console.error('Error fetching current user:', error);
+            return null;
+        }
+    };
 
-                if (!countError) {
-                    setNotificationCount(count || 0);
-                }
+    // ดึงการแจ้งเตือนทั้งหมด
+    const fetchNotifications = async (userId) => {
+        try {
+            const { data, error } = await supabase
+                .from('notifications')
+                .select('*')
+                .eq('user_id', userId)
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                console.error('Error fetching notifications:', error);
+            } else {
+                setNotifications(data || []);
             }
         } catch (error) {
-            console.error('Error fetching notification count:', error);
+            console.error('Unexpected error fetching notifications:', error);
+        } finally {
+            setLoading(false);
         }
     };
 
-    // Real-time subscription สำหรับการแจ้งเตือนใหม่
+    // ทำเครื่องหมายว่าอ่านแล้ว
+    const markAsRead = async (notificationId) => {
+        try {
+            const { error } = await supabase
+                .from('notifications')
+                .update({ is_read: true })
+                .eq('id', notificationId);
+
+            if (!error) {
+                setNotifications(prev => 
+                    prev.map(notif => 
+                        notif.id === notificationId 
+                            ? { ...notif, is_read: true }
+                            : notif
+                    )
+                );
+            }
+        } catch (error) {
+            console.error('Error marking as read:', error);
+        }
+    };
+
+    // ทำเครื่องหมายทั้งหมดว่าอ่านแล้ว
+    const markAllAsRead = async () => {
+        if (!currentUserId) return;
+
+        try {
+            const { error } = await supabase
+                .from('notifications')
+                .update({ is_read: true })
+                .eq('user_id', currentUserId)
+                .eq('is_read', false);
+
+            if (!error) {
+                setNotifications(prev => 
+                    prev.map(notif => ({ ...notif, is_read: true }))
+                );
+            }
+        } catch (error) {
+            console.error('Error marking all as read:', error);
+        }
+    };
+
+    // จัดการคลิกการแจ้งเตือน
+    const handleNotificationClick = async (notification) => {
+        if (!notification.is_read) {
+            await markAsRead(notification.id);
+        }
+
+        // นำทางไปยังหน้าที่เกี่ยวข้อง
+        if (notification.type === 'task_application' && notification.data) {
+            try {
+                const data = JSON.parse(notification.data);
+                if (data.task_id) {
+                    navigate(`/task-accept/${data.task_id}`);
+                }
+            } catch (error) {
+                console.error('Error parsing notification data:', error);
+            }
+        }
+    };
+
+    // Format เวลา
+    const formatTime = (dateString) => {
+        const now = new Date();
+        const date = new Date(dateString);
+        const diff = now - date;
+
+        const minutes = Math.floor(diff / 60000);
+        const hours = Math.floor(diff / 3600000);
+        const days = Math.floor(diff / 86400000);
+
+        if (minutes < 1) return 'เมื่อสักครู่';
+        if (minutes < 60) return `${minutes} นาทีที่แล้ว`;
+        if (hours < 24) return `${hours} ชั่วโมงที่แล้ว`;
+        if (days < 7) return `${days} วันที่แล้ว`;
+        
+        return date.toLocaleDateString('th-TH', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+        });
+    };
+
+    // รับไอคอนตามประเภท
+    const getNotificationIcon = (type) => {
+        switch (type) {
+            case 'task_application':
+                return '✅';
+            case 'task_completed':
+                return '🎉';
+            case 'task_update':
+                return '📝';
+            default:
+                return '🔔';
+        }
+    };
+
     useEffect(() => {
-        fetchNotificationCount();
+        const loadData = async () => {
+            const userId = await fetchCurrentUser();
+            if (userId) {
+                await fetchNotifications(userId);
+            }
+        };
 
-        if (currentUserId) {
-            const subscription = supabase
-                .channel('notifications')
-                .on('postgres_changes', 
-                    { 
-                        event: 'INSERT', 
-                        table: 'notifications',
-                        filter: `user_id=eq.${currentUserId}`
-                    }, 
-                    (payload) => {
-                        setNotificationCount(prev => prev + 1);
-                    }
-                )
-                .on('postgres_changes',
-                    {
-                        event: 'UPDATE',
-                        table: 'notifications',
-                        filter: `user_id=eq.${currentUserId}`
-                    },
-                    (payload) => {
-                        // ถ้าทำเครื่องหมายว่าอ่านแล้ว ลดจำนวน
-                        if (payload.new.is_read && !payload.old.is_read) {
-                            setNotificationCount(prev => Math.max(0, prev - 1));
-                        }
-                    }
-                )
-                .subscribe();
+        loadData();
+    }, []);
 
-            return () => {
-                subscription.unsubscribe();
-            };
-        }
-    }, [currentUserId]);
-
-    const isActive = (path) => {
-        return location.pathname === path;
-    };
+    if (loading) {
+        return (
+            <>
+                <Navbar />
+                <div style={styles.page}>
+                    <div style={styles.container}>
+                        <div style={styles.loadingState}>
+                            <div style={styles.spinner}></div>
+                            <p>กำลังโหลดการแจ้งเตือน...</p>
+                        </div>
+                    </div>
+                </div>
+            </>
+        );
+    }
 
     return (
-        <nav style={styles.navbar}>
-            <div style={styles.container}>
-                {/* โลโก้ */}
-                <div style={styles.logo} onClick={() => navigate('/home')}>
-                    <span style={styles.logoText}>TaskConnect</span>
-                </div>
-
-                {/* เมนูหลัก */}
-                <div style={styles.navItems}>
-                    <button
-                        style={{
-                            ...styles.navItem,
-                            color: isActive('/home') ? '#3b82f6' : '#64748b'
-                        }}
-                        onClick={() => navigate('/home')}
-                    >
-                        หน้าหลัก
-                    </button>
-                    
-                    <button
-                        style={{
-                            ...styles.navItem,
-                            color: isActive('/my-tasks') ? '#3b82f6' : '#64748b'
-                        }}
-                        onClick={() => navigate('/my-tasks')}
-                    >
-                        ภารกิจของฉัน
-                    </button>
-                    
-                    <button
-                        style={{
-                            ...styles.navItem,
-                            color: isActive('/post-task') ? '#3b82f6' : '#64748b'
-                        }}
-                        onClick={() => navigate('/post-task')}
-                    >
-                        สร้างภารกิจ
-                    </button>
-                </div>
-
-                {/* ปุ่มด้านขวา */}
-                <div style={styles.rightSection}>
-                    {/* กระดิ่งการแจ้งเตือน */}
-                    <button
-                        style={{
-                            ...styles.notificationButton,
-                            color: isActive('/notifications') ? '#3b82f6' : '#64748b'
-                        }}
-                        onClick={() => navigate('/notifications')}
-                    >
-                        🔔
-                        {notificationCount > 0 && (
-                            <span style={styles.notificationBadge}>
-                                {notificationCount > 99 ? '99+' : notificationCount}
-                            </span>
+        <>
+            <Navbar />
+            <div style={styles.page}>
+                <div style={styles.container}>
+                    <div style={styles.header}>
+                        <h1 style={styles.title}>การแจ้งเตือน</h1>
+                        {notifications.some(n => !n.is_read) && (
+                            <button 
+                                style={styles.markAllButton}
+                                onClick={markAllAsRead}
+                            >
+                                ทำเครื่องหมายทั้งหมดว่าอ่านแล้ว
+                            </button>
                         )}
-                    </button>
+                    </div>
 
-                    <button
-                        style={styles.logoutButton}
-                        onClick={onLogout}
-                    >
-                        ออกจากระบบ
-                    </button>
+                    <div style={styles.notificationsList}>
+                        {notifications.length === 0 ? (
+                            <div style={styles.emptyState}>
+                                <div style={styles.emptyIcon}>🔔</div>
+                                <h3 style={styles.emptyTitle}>ไม่มีการแจ้งเตือน</h3>
+                                <p style={styles.emptyText}>
+                                    คุณยังไม่มีการแจ้งเตือนใดๆ
+                                </p>
+                            </div>
+                        ) : (
+                            notifications.map((notification) => (
+                                <div 
+                                    key={notification.id}
+                                    style={{
+                                        ...styles.notificationItem,
+                                        backgroundColor: notification.is_read ? '#ffffff' : '#f0f9ff'
+                                    }}
+                                    onClick={() => handleNotificationClick(notification)}
+                                >
+                                    <div style={styles.notifIcon}>
+                                        {getNotificationIcon(notification.type)}
+                                    </div>
+                                    <div style={styles.notifContent}>
+                                        <div style={styles.notifHeader}>
+                                            <h4 style={styles.notifTitle}>
+                                                {notification.title}
+                                            </h4>
+                                            {!notification.is_read && (
+                                                <div style={styles.unreadDot}></div>
+                                            )}
+                                        </div>
+                                        <p style={styles.notifMessage}>
+                                            {notification.message}
+                                        </p>
+                                        <div style={styles.notifFooter}>
+                                            <span style={styles.notifTime}>
+                                                {formatTime(notification.created_at)}
+                                            </span>
+                                            {!notification.is_read && (
+                                                <span style={styles.unreadLabel}>
+                                                    ยังไม่อ่าน
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            ))
+                        )}
+                    </div>
                 </div>
             </div>
-        </nav>
+        </>
     );
 }
 
 const styles = {
-    navbar: {
-        backgroundColor: '#ffffff',
-        borderBottom: '1px solid #e5e7eb',
-        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)',
-        position: 'sticky',
-        top: 0,
-        zIndex: 100
+    page: {
+        backgroundColor: '#f8fafc',
+        minHeight: '100vh',
+        fontFamily: '"Inter", sans-serif'
     },
     container: {
-        maxWidth: '1200px',
+        maxWidth: '800px',
         margin: '0 auto',
+        padding: '24px'
+    },
+    header: {
         display: 'flex',
-        alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '0 24px',
-        height: '70px'
+        alignItems: 'center',
+        marginBottom: '32px',
+        paddingBottom: '16px',
+        borderBottom: '2px solid #e2e8f0'
     },
-    logo: {
-        cursor: 'pointer'
-    },
-    logoText: {
-        fontSize: '24px',
+    title: {
+        fontSize: '28px',
         fontWeight: '800',
-        color: '#0076bf',
-        fontFamily: '"Inter", sans-serif'
+        color: '#0f172a',
+        margin: 0
     },
-    navItems: {
-        display: 'flex',
-        gap: '32px'
-    },
-    navItem: {
-        background: 'none',
-        border: 'none',
-        fontSize: '16px',
-        fontWeight: '600',
-        cursor: 'pointer',
-        padding: '8px 0',
-        transition: 'color 0.2s ease',
-        fontFamily: '"Inter", sans-serif'
-    },
-    rightSection: {
-        display: 'flex',
-        alignItems: 'center',
-        gap: '16px'
-    },
-    notificationButton: {
-        background: 'none',
-        border: 'none',
-        fontSize: '20px',
-        cursor: 'pointer',
-        padding: '8px 12px',
-        borderRadius: '8px',
-        position: 'relative',
-        transition: 'all 0.2s ease'
-    },
-    notificationBadge: {
-        position: 'absolute',
-        top: '4px',
-        right: '4px',
-        backgroundColor: '#ef4444',
-        color: '#ffffff',
-        fontSize: '10px',
-        fontWeight: '700',
-        padding: '2px 6px',
-        borderRadius: '999px',
-        minWidth: '18px',
-        height: '18px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        boxShadow: '0 2px 4px rgba(239, 68, 68, 0.3)'
-    },
-    logoutButton: {
-        background: '#ef4444',
+    markAllButton: {
+        background: '#3b82f6',
         color: '#ffffff',
         border: 'none',
         borderRadius: '8px',
-        padding: '10px 20px',
+        padding: '10px 16px',
         fontSize: '14px',
         fontWeight: '600',
         cursor: 'pointer',
+        transition: 'all 0.2s ease'
+    },
+    loadingState: {
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        padding: '60px 20px',
+        color: '#64748b'
+    },
+    spinner: {
+        width: '32px',
+        height: '32px',
+        border: '3px solid #e5e7eb',
+        borderTop: '3px solid #3b82f6',
+        borderRadius: '50%',
+        animation: 'spin 1s linear infinite',
+        marginBottom: '16px'
+    },
+    '@keyframes spin': {
+        '0%': { transform: 'rotate(0deg)' },
+        '100%': { transform: 'rotate(360deg)' }
+    },
+    emptyState: {
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        padding: '80px 20px',
+        textAlign: 'center'
+    },
+    emptyIcon: {
+        fontSize: '64px',
+        marginBottom: '24px',
+        opacity: 0.5
+    },
+    emptyTitle: {
+        fontSize: '24px',
+        fontWeight: '700',
+        color: '#374151',
+        margin: '0 0 12px 0'
+    },
+    emptyText: {
+        fontSize: '16px',
+        color: '#6b7280',
+        margin: 0
+    },
+    notificationsList: {
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '12px'
+    },
+    notificationItem: {
+        display: 'flex',
+        padding: '20px',
+        borderRadius: '12px',
+        border: '1px solid #e5e7eb',
+        cursor: 'pointer',
         transition: 'all 0.2s ease',
-        fontFamily: '"Inter", sans-serif'
+        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.1)'
+    },
+    notifIcon: {
+        fontSize: '24px',
+        width: '48px',
+        height: '48px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#f1f5f9',
+        borderRadius: '50%',
+        marginRight: '16px',
+        flexShrink: 0
+    },
+    notifContent: {
+        flex: 1,
+        minWidth: 0
+    },
+    notifHeader: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '12px',
+        marginBottom: '8px'
+    },
+    notifTitle: {
+        fontSize: '16px',
+        fontWeight: '700',
+        color: '#0f172a',
+        margin: 0,
+        flex: 1
+    },
+    unreadDot: {
+        width: '8px',
+        height: '8px',
+        backgroundColor: '#3b82f6',
+        borderRadius: '50%',
+        flexShrink: 0
+    },
+    notifMessage: {
+        fontSize: '14px',
+        color: '#64748b',
+        lineHeight: '1.5',
+        margin: '0 0 12px 0'
+    },
+    notifFooter: {
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center'
+    },
+    notifTime: {
+        fontSize: '12px',
+        color: '#94a3b8'
+    },
+    unreadLabel: {
+        fontSize: '12px',
+        color: '#3b82f6',
+        fontWeight: '600'
     }
 };

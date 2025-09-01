@@ -19,31 +19,69 @@ export default function MyTasks() {
     const [selectedPostId, setSelectedPostId] = useState(null); // New state for selected post id
     const [selectedPostTitle, setSelectedPostTitle] = useState(''); // New state for selected post title
     const [taskDetails, setTaskDetails] = useState(null);
+    // ✅ เพิ่มบรรทัดนี้ลงไปพร้อมกับบรรทัดอื่นๆ ที่ประกาศ state
+    const [currentUserName, setCurrentUserName] = useState('');
+
 
     // ดึงข้อมูลผู้ใช้ปัจจุบัน
-    const fetchCurrentUser = async () => {
+    // แก้ไขฟังก์ชันนี้ใน MyTasks.js
+const fetchCurrentUser = async () => {
+    try {
+        const { data: { user }, error } = await supabase.auth.getUser();
+        if (error || !user) {
+            navigate('/login');
+            return null;
+        }
+
+        const { data: userData } = await supabase
+            .from('users')
+            .select('id, username')
+            .eq('auth_id', user.id)
+            .single();
+
+        if (userData) {
+            setCurrentUserId(userData.id);
+            // ✅ เพิ่มบรรทัดนี้: อัปเดต state ของชื่อผู้ใช้
+            setCurrentUserName(userData.username); 
+            return userData.id;
+        }
+        return null;
+    } catch (error) {
+        console.error('Error fetching current user:', error);
+        return null;
+    }
+};
+    // ✅ เพิ่มฟังก์ชันนี้ลงใน MyTasks.js
+    // ใช้สำหรับเรียกใช้ RPC เพื่อสร้างการแจ้งเตือนการยกเลิกภารกิจ
+    const createCancellationNotification = async ({
+        taskId,
+        creatorUserId,
+        cancellerUserId,
+        cancellerName,
+        taskTitle,
+    }) => {
         try {
-            const { data: { user }, error } = await supabase.auth.getUser();
-            if (error || !user) {
-                navigate('/');
-                return;
-            }
+            console.log("🔔 Calling RPC create_task_cancellation_notification with payload:", {
+                taskId, creatorUserId, cancellerUserId, cancellerName, taskTitle
+            });
+            const { data, error } = await supabase.rpc('create_task_cancellation_notification', {
+                _task_id: taskId,
+                _creator_user_id: creatorUserId,
+                _canceller_user_id: cancellerUserId,
+                _canceller_name: cancellerName,
+                _task_title: taskTitle,
+            });
 
-            const { data: userData } = await supabase
-                .from('users')
-                .select('id')
-                .eq('auth_id', user.id)
-                .single();
-
-            if (userData) {
-                setCurrentUserId(userData.id);
+            if (error) {
+                console.error("❌ createCancellationNotification RPC error:", error);
+                throw error;
+            } else {
+                console.log("✅ createCancellationNotification completed successfully");
             }
-        } catch (error) {
-            console.error('Error fetching current user:', error);
-            navigate('/');
+        } catch (e) {
+            console.error('💥 Unexpected error in createCancellationNotification:', e);
         }
     };
-
     // ดึงภารกิจที่รับมาแล้ว
     const fetchAcceptedTasks = async () => {
         if (!currentUserId) return;
@@ -113,9 +151,9 @@ export default function MyTasks() {
             fetchCreatedTasks();
             setLoading(false);
             // เพิ่มเงื่อนไขนี้เพื่อเปลี่ยน Tab เมื่อกลับมาจากหน้าแก้ไข
-        if (location.state?.fromEdit) {
-            setActiveTab('created');
-        }
+            if (location.state?.fromEdit) {
+                setActiveTab('created');
+            }
         }
     }, [currentUserId, location.state]);
 
@@ -129,23 +167,61 @@ export default function MyTasks() {
 
     const confirmCancelApplication = async () => {
         try {
-            const { error } = await supabase
+            // ✅ ขั้นตอนที่ 1: ดึงข้อมูลภารกิจที่ต้องการยกเลิก
+            const { data: taskToCancel, error: fetchError } = await supabase
                 .from('task_applications')
-                .delete()
+                .select(`
+                    tasks (
+                        id,
+                        title,
+                        creator_id
+                    )
+                `)
+                .eq('task_id', selectedTaskId)
+                .eq('user_id', currentUserId)
+                .single();
+
+            if (fetchError || !taskToCancel) {
+                console.error('Error fetching task details for cancellation:', fetchError);
+                alert('ไม่พบภารกิจที่ต้องการยกเลิก');
+                return;
+            }
+
+            // ✅ ขั้นตอนที่ 2: อัปเดตสถานะการสมัครเป็น 'cancelled'
+            const { error: updateAppError } = await supabase
+                .from('task_applications')
+                .update({ status: 'cancelled' })
                 .eq('task_id', selectedTaskId)
                 .eq('user_id', currentUserId);
 
-            if (error) {
-                console.error('Error cancelling application:', error);
-                alert('เกิดข้อผิดพลาดในการยกเลิก');
-            } else {
-                alert('ยกเลิกการรับภารกิจเรียบร้อยแล้ว');
-                // เพิ่มโค้ดส่วนนี้เพื่ออัปเดต state ทันที
-                setAcceptedTasks(prevTasks =>
-                    prevTasks.filter(app => app.tasks.id !== selectedTaskId)
-                );
-                setShowCancelModal(false);
+            // ✅ ขั้นตอนที่ 3: อัปเดตสถานะภารกิจหลักในตาราง tasks ให้กลับเป็น 'open'
+            const { error: updateTaskError } = await supabase
+                .from('tasks')
+                .update({ status: 'open' })
+                .eq('id', selectedTaskId);
+
+            if (updateAppError || updateTaskError) {
+                console.error("Error canceling task:", updateAppError || updateTaskError);
+                alert('เกิดข้อผิดพลาดในการยกเลิกภารกิจ');
+                return;
             }
+
+            // ✅ ขั้นตอนที่ 4: เรียกใช้ฟังก์ชันแจ้งเตือน
+            await createCancellationNotification({
+                taskId: taskToCancel.tasks.id,
+                creatorUserId: taskToCancel.tasks.creator_id,
+                cancellerUserId: currentUserId,
+                cancellerName: currentUserName, // ⚠️ ตรวจสอบว่าคุณมี state currentUserName
+                taskTitle: taskToCancel.tasks.title,
+            });
+
+            alert('ยกเลิกการรับภารกิจเรียบร้อยแล้ว');
+            // อัปเดต state เพื่อให้ภารกิจที่ยกเลิกหายไปทันที
+            setAcceptedTasks(prevTasks =>
+                prevTasks.filter(app => app.tasks.id !== selectedTaskId)
+            );
+            setShowCancelModal(false);
+
         } catch (error) {
             console.error('Unexpected error:', error);
             alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
@@ -369,11 +445,11 @@ export default function MyTasks() {
 
                                                 <div style={styles.btnRow}>
                                                     <button
-                                                       style={styles.secondaryBtn}
-                                                         onClick={() => setTaskDetails(task)} // ✅ เปิด modal
-                                                            >
-                                                                ดูรายละเอียด
-                                                         </button>
+                                                        style={styles.secondaryBtn}
+                                                        onClick={() => setTaskDetails(task)} // ✅ เปิด modal
+                                                    >
+                                                        ดูรายละเอียด
+                                                    </button>
                                                     {application.status === 'applied' && (
                                                         <button
                                                             style={styles.cancelBtn}
@@ -389,7 +465,7 @@ export default function MyTasks() {
                                 </div>
                             )}
                         </div>
-                        
+
                     ) : (
                         <div style={styles.content}>
                             {createdTasks.length === 0 ? (
@@ -462,13 +538,13 @@ export default function MyTasks() {
                                                 </div>
 
                                                 <div style={styles.btnRow}>
-                        <button
-                          style={styles.secondaryBtn}
-                          onClick={() => setTaskDetails(task)}
-                        >
-                          ดูรายละเอียด
-                        </button>
-                        
+                                                    <button
+                                                        style={styles.secondaryBtn}
+                                                        onClick={() => setTaskDetails(task)}
+                                                    >
+                                                        ดูรายละเอียด
+                                                    </button>
+
                                                     <button
                                                         style={styles.editBtn}
                                                         onClick={() => navigate(`/editpost/${task.id}`)}
@@ -484,12 +560,12 @@ export default function MyTasks() {
                         </div>
                     )}
                 </div>
-{taskDetails && (
-  <TaskDetailsModal
-    task={taskDetails}
-    onClose={() => setTaskDetails(null)}
-  />
-)}
+                {taskDetails && (
+                    <TaskDetailsModal
+                        task={taskDetails}
+                        onClose={() => setTaskDetails(null)}
+                    />
+                )}
                 {/* ป๊อปอัพยกเลิกการรับภารกิจ */}
                 {showCancelModal && (
                     <div style={styles.modalOverlay}>

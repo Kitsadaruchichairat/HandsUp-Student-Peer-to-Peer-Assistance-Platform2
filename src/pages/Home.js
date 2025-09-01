@@ -156,6 +156,7 @@ const filteredTasks = tasks
     };
 
     useEffect(() => {
+        
         const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
             if (session) {
                 setIsUserAdmin(ADMIN_EMAILS.includes(session.user.email));
@@ -332,9 +333,8 @@ const filteredTasks = tasks
             alert('กรุณาเข้าสู่ระบบก่อนรับภารกิจ');
             return;
         }
-        setSelectedTaskId(taskId);
-        setSelectedTaskTitle(taskTitle);
-        setShowAcceptModal(true);
+        // นำทางไปหน้า TaskAccept แทนที่จะเรียกใช้ modal
+        navigate(`/task-accept/${taskId}`);
     };
 
     const confirmAcceptTask = async () => {
@@ -347,7 +347,7 @@ const filteredTasks = tasks
                 .select('id')
                 .eq('task_id', selectedTaskId)
                 .eq('user_id', currentUserId)
-                .single();
+                .maybeSingle();
 
             if (existingApplication) {
                 alert('คุณได้รับภารกิจนี้ไปแล้ว');
