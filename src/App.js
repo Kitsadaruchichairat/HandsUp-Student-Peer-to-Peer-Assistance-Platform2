@@ -12,11 +12,10 @@ import AdminLayout from './components/AdminLayout';
 import AdminHome from './pages/AdminHome';
 import AdminRewards from './pages/AdminRewards';
 import AdminReport from './pages/AdminReport';
-import EditPost from './pages/EditPost';  // เพิ่มการนำเข้า EditPost
+import EditPost from './pages/EditPost';
 import MyTasks from './pages/MyTasks';
-import TaskAccept from './pages/TaskAccept';  // เพิ่มการนำเข้า TaskAccept
-import Chats from './pages/Chats';
-import ChatRoom from './pages/ChatRoom';
+import TaskAccept from './pages/TaskAccept';
+import ChatOverlay from './components/ChatOverlay'; // เพิ่มบรรทัดนี้
 
 export default function App() {
   return (
@@ -30,13 +29,9 @@ export default function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/post-task" element={<PostTask />} />
         <Route path="/vrify" element={<VerifyCitizen />} />
-e        <Route path="/editpost/:id" element={<EditPost />} />
+        <Route path="/editpost/:id" element={<EditPost />} />
         <Route path="/my-tasks" element={<MyTasks/>} />
         <Route path="/task-accept/:id" element={<TaskAccept />} />
-         
-         {/* 👉 เพิ่มเส้นทางสำหรับแชท */}
-        <Route path="/chats" element={<Chats />} />
-        <Route path="/chats/:userId" element={<ChatRoom />} />
 
         {/* Routes สำหรับ Admin Login */}
         <Route path="/Admin" element={<AdminLogin />} />
@@ -48,6 +43,9 @@ e        <Route path="/editpost/:id" element={<EditPost />} />
           <Route path="/admin/report" element={<AdminReport />} />
         </Route>
       </Routes>
+      
+      {/* Chat Overlay - จะแสดงทุกหน้า */}
+      <ChatOverlay />
     </BrowserRouter>
   );
 }
