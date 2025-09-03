@@ -15,6 +15,9 @@ import AdminReport from './pages/AdminReport';
 import EditPost from './pages/EditPost';  // เพิ่มการนำเข้า EditPost
 import MyTasks from './pages/MyTasks';
 import TaskAccept from './pages/TaskAccept';  // เพิ่มการนำเข้า TaskAccept
+import Chats from './pages/Chats';
+import ChatRoom from './pages/ChatRoom';
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -30,6 +33,10 @@ export default function App() {
 e        <Route path="/editpost/:id" element={<EditPost />} />
         <Route path="/my-tasks" element={<MyTasks/>} />
         <Route path="/task-accept/:id" element={<TaskAccept />} />
+         
+         {/* 👉 เพิ่มเส้นทางสำหรับแชท */}
+        <Route path="/chats" element={<Chats />} />
+        <Route path="/chats/:userId" element={<ChatRoom />} />
 
         {/* Routes สำหรับ Admin Login */}
         <Route path="/Admin" element={<AdminLogin />} />

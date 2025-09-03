@@ -337,49 +337,86 @@ const filteredTasks = tasks
         navigate(`/task-accept/${taskId}`);
     };
 
-    const confirmAcceptTask = async () => {
-        setAccepting(true);
+  const confirmAcceptTask = async () => {
+  setAccepting(true);
 
-        try {
-            // ตรวจสอบว่าผู้ใช้รับภารกิจนี้แล้วหรือยัง
-            const { data: existingApplication } = await supabase
-                .from('task_applications')
-                .select('id')
-                .eq('task_id', selectedTaskId)
-                .eq('user_id', currentUserId)
-                .maybeSingle();
+  try {
+    // ตรวจสอบว่าผู้ใช้รับภารกิจนี้แล้วหรือยัง
+    const { data: existingApplication } = await supabase
+      .from("task_applications")
+      .select("id")
+      .eq("task_id", selectedTaskId)
+      .eq("user_id", currentUserId)
+      .maybeSingle();
 
-            if (existingApplication) {
-                alert('คุณได้รับภารกิจนี้ไปแล้ว');
-                setShowAcceptModal(false);
-                setAccepting(false);
-                return;
-            }
+    if (existingApplication) {
+      alert("คุณได้รับภารกิจนี้ไปแล้ว");
+      setShowAcceptModal(false);
+      setAccepting(false);
+      return;
+    }
 
-            // บันทึกการรับภารกิจ
-            const { error } = await supabase
-                .from('task_applications')
-                .insert({
-                    task_id: selectedTaskId,
-                    user_id: currentUserId,
-                    status: 'applied',
-                    applied_at: new Date().toISOString()
-                });
+    // 1) บันทึกการรับภารกิจ
+    const { error } = await supabase.from("task_applications").insert({
+      task_id: selectedTaskId,
+      user_id: currentUserId,
+      status: "applied",
+      applied_at: new Date().toISOString(),
+    });
 
-            if (error) {
-                console.error('Error applying for task:', error);
-                alert('เกิดข้อผิดพลาดในการรับภารกิจ: ' + error.message);
-            } else {
-                alert('รับภารกิจเรียบร้อยแล้ว!');
-                setShowAcceptModal(false);
-            }
-        } catch (error) {
-            console.error('Unexpected error:', error);
-            alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
-        } finally {
-            setAccepting(false);
-        }
-    };
+    if (error) {
+      console.error("Error applying for task:", error);
+      alert("เกิดข้อผิดพลาดในการรับภารกิจ: " + error.message);
+      setAccepting(false);
+      return;
+    }
+
+    // 2) หาข้อมูลเจ้าของโพสต์
+    const { data: taskData, error: taskError } = await supabase
+      .from("tasks")
+      .select("creator_id, title")
+      .eq("id", selectedTaskId)
+      .single();
+
+    if (taskError || !taskData) {
+      console.error("Error fetching task:", taskError);
+      alert("ไม่พบข้อมูลภารกิจ");
+      setAccepting(false);
+      return;
+    }
+
+    const partnerId = taskData.creator_id;
+
+    // 3) สร้างข้อความแรกใน messages
+    const { error: insertMsgError } = await supabase.from("messages").insert({
+      task_id: selectedTaskId,
+      sender_id: currentUserId,
+      receiver_id: partnerId,
+      message: `ฉันได้กดรับภารกิจ "${taskData.title}" แล้ว 🎉`,
+      created_at: new Date().toISOString(),
+      is_read: false,
+    });
+
+    if (insertMsgError) {
+      console.error("Error inserting message:", insertMsgError);
+      alert("เกิดข้อผิดพลาดในการสร้างแชท: " + insertMsgError.message);
+      setAccepting(false);
+      return;
+    }
+
+    // 4) เด้งไปห้องแชททันที
+    navigate(`/chats/${partnerId}`);
+
+    alert("รับภารกิจเรียบร้อยแล้ว!");
+    setShowAcceptModal(false);
+  } catch (error) {
+    console.error("Unexpected error:", error);
+    alert("เกิดข้อผิดพลาดที่ไม่คาดคิด");
+  } finally {
+    setAccepting(false);
+  }
+};
+
 
     return (
         <>
@@ -743,9 +780,30 @@ const filteredTasks = tasks
                         </div>
                     </div>
                 )}
-            </div>
-        </>
-    );
+               {/* ✅ ปุ่มแชทลอย */}
+      <button 
+        onClick={() => navigate('/chats')} 
+        style={{
+          position: "fixed",
+          bottom: "20px",
+          right: "20px",
+          width: "55px",
+          height: "55px",
+          borderRadius: "50%",
+          backgroundColor: "#3b82f6",
+          color: "white",
+          fontSize: "22px",
+          border: "none",
+          boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
+          cursor: "pointer",
+          zIndex: 9999
+        }}
+      >
+        💬
+      </button>
+    </div>
+  </>
+);
 }
 
 const styles = {
