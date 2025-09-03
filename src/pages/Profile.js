@@ -1,6 +1,13 @@
-import React, { useEffect, useState } from 'react'
-import Navbar from '../components/Navbar'
-import supabase from '../supabaseClient'
+import React, { useEffect, useState } from 'react';
+import Navbar from '../components/Navbar';
+import supabase from '../supabaseClient';
+import Calendar from 'react-calendar';
+import 'react-calendar/dist/Calendar.css';
+import moment from 'moment';
+import 'moment/locale/th';
+
+// ตั้งค่า locale ของ moment เป็นภาษาไทย
+moment.locale('th');
 
 function StatCard({ label, value }) {
   return (
@@ -8,115 +15,340 @@ function StatCard({ label, value }) {
       <p style={styles.statValue}>{value}</p>
       <p style={styles.statLabel}>{label}</p>
     </div>
-  )
+  );
+}
+
+function MissionCalendar({ missions, onDateClick }) {
+  const [value, onChange] = useState(new Date());
+
+  // เพิ่ม CSS สำหรับ tile className
+  React.useEffect(() => {
+    const style = document.createElement('style');
+    style.textContent = `
+      .react-calendar__tile--urgent {
+        background-color: #FEE2E2 !important;
+        color: #DC2626 !important;
+      }
+      .react-calendar__tile--urgent:hover {
+        background-color: #FECACA !important;
+      }
+      .react-calendar__tile--overdue {
+        background-color: #DC2626 !important;
+        color: white !important;
+      }
+      .react-calendar__tile--overdue:hover {
+        background-color: #B91C1C !important;
+      }
+      .react-calendar__tile--normal {
+        background-color: #D1FAE5 !important;
+        color: #065F46 !important;
+      }
+      .react-calendar__tile--normal:hover {
+        background-color: #A7F3D0 !important;
+      }
+    `;
+    document.head.appendChild(style);
+    
+    return () => {
+      document.head.removeChild(style);
+    };
+  }, []);
+
+  const tileClassName = ({ date, view }) => {
+    if (view === 'month') {
+      const formattedDate = moment(date).format('YYYY-MM-DD');
+      const today = moment();
+      
+      // หา mission ที่มี deadline ในวันนี้
+      const missionsOnDate = missions.filter(m => {
+        if (!m.tasks?.deadline) return false;
+        const deadlineDate = moment(m.tasks.deadline).format('YYYY-MM-DD');
+        return deadlineDate === formattedDate;
+      });
+
+      if (missionsOnDate.length > 0) {
+        // คำนวณความด่วนจาก mission ที่ด่วนที่สุด
+        let mostUrgentDays = Infinity;
+        
+        missionsOnDate.forEach(mission => {
+          const deadlineDate = moment(mission.tasks.deadline);
+          const daysUntilDeadline = deadlineDate.diff(today, 'days');
+          if (daysUntilDeadline < mostUrgentDays) {
+            mostUrgentDays = daysUntilDeadline;
+          }
+        });
+
+        // กำหนดสีตามความด่วน
+        if (mostUrgentDays < 0) {
+          // เลยกำหนดแล้ว - สีแดงเข้ม
+          return 'react-calendar__tile--overdue';
+        } else if (mostUrgentDays <= 3) {
+          // ด่วน (1-3 วัน) - สีแดงอ่อน
+          return 'react-calendar__tile--urgent';
+        } else if (mostUrgentDays <= 7) {
+          // ปกติ (4-7 วัน) - สีเขียว
+          return 'react-calendar__tile--normal';
+        } else {
+          // ไม่ด่วน (มากกว่า 7 วัน) - สีเขียวอ่อน
+          return 'react-calendar__tile--normal';
+        }
+      }
+    }
+    return null;
+  };
+
+  const handleClickDay = (value, event) => {
+    onChange(value);
+    onDateClick(value);
+  };
+
+  return (
+    <div style={styles.calendarContainer}>
+      <Calendar
+        onChange={onChange}
+        value={value}
+        tileClassName={tileClassName}
+        onClickDay={handleClickDay}
+        locale="th-TH"
+      />
+    </div>
+  );
 }
 
 export default function Profile() {
-  const [userData, setUserData] = useState(null)
-  const [showEditModal, setShowEditModal] = useState(false)
+  const [userData, setUserData] = useState(null);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [editForm, setEditForm] = useState({
     first_name: '',
     last_name: '',
     email: '',
     faculty: ''
-  })
-  const [isUpdating, setIsUpdating] = useState(false)
-// Profile.js
-useEffect(() => {
-  const fetchUserData = async () => {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user) {
-      const { data: userProfile, error } = await supabase
+  });
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [missions, setMissions] = useState([]);
+  const [selectedDateMissions, setSelectedDateMissions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const fetchUserMissions = async (userId) => {
+    if (!userId) {
+      console.log('No userId provided');
+      return;
+    }
+
+    console.log('Fetching missions for user:', userId);
+    
+    try {
+      const { data: missionsData, error } = await supabase
+        .from('task_applications')
+        .select('id, status')
+        .eq('user_id', userId)
+        .limit(5);
+
+      console.log('Simple missions query result:', { missionsData, error });
+
+      if (error) {
+        console.error('Error in simple query:', error);
+        setMissions([]);
+        setSelectedDateMissions([]);
+        return;
+      }
+
+      const { data: fullMissionsData, error: fullError } = await supabase
+        .from('task_applications')
+        .select(`
+          id,
+          status,
+          tasks!inner (
+            id,
+            title,
+            deadline,
+            reward_points,
+            image_urls
+          )
+        `)
+        // ✅ เพิ่ม 'applied' เข้าไปในเงื่อนไขการดึงข้อมูลเพื่อทดสอบ
+        .eq('user_id', userId)
+        .in('status', ['applied', 'approved', 'completed']);
+
+      console.log('Full missions query result:', { fullMissionsData, fullError });
+
+      if (fullError) {
+        console.error('Error fetching user missions:', fullError);
+        setError(`ไม่สามารถดึงข้อมูลภารกิจได้: ${fullError.message}`);
+        return;
+      }
+
+      const validMissions = (fullMissionsData || []).filter(app => {
+        const hasValidTask = app.tasks && app.tasks.deadline;
+        console.log('Mission validation:', {
+          id: app.id,
+          hasTask: !!app.tasks,
+          hasDeadline: app.tasks?.deadline,
+          isValid: hasValidTask
+        });
+        return hasValidTask;
+      });
+
+      console.log('Valid missions:', validMissions);
+      setMissions(validMissions);
+      
+      const today = moment().format('YYYY-MM-DD');
+      const todayMissions = validMissions.filter(m => 
+        moment(m.tasks.deadline).format('YYYY-MM-DD') === today
+      );
+      console.log('Today missions:', todayMissions);
+      setSelectedDateMissions(todayMissions);
+
+    } catch (error) {
+      console.error('Unexpected error fetching missions:', error);
+      setError(`เกิดข้อผิดพลาดในการดึงข้อมูล: ${error.message}`);
+    }
+  };
+
+  const fetchUserProfile = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      console.log('Fetching user profile...');
+      
+      const { data: testConnection } = await supabase
+        .from('users')
+        .select('id')
+        .limit(1);
+      
+      console.log('Supabase connection test:', testConnection ? 'OK' : 'Failed');
+      
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      
+      if (authError) {
+        console.error('Auth error:', authError);
+        setError('ไม่สามารถดึงข้อมูลผู้ใช้ได้');
+        return;
+      }
+
+      if (!user) {
+        console.log('No authenticated user found');
+        setError('กรุณาเข้าสู่ระบบใหม่');
+        return;
+      }
+
+      console.log('Authenticated user:', user.id);
+
+      const { data: userProfile, error: profileError } = await supabase
         .from('users')
         .select('id, username, email, first_name, last_name, faculty, created_at, points, is_verified')
         .eq('auth_id', user.id)
-        .single()
+        .single();
 
-      if (error) {
-        console.error('Error fetching user profile:', error)
-        return
+      if (profileError) {
+        console.error('Error fetching user profile:', profileError);
+        setError('ไม่พบข้อมูลโปรไฟล์');
+        return;
       }
 
-      if (userProfile) {
-        // ✅ นับ tasks ที่ user สร้าง
-        const { count: createdCount, error: countError } = await supabase
-          .from('tasks')
-          .select('*', { count: 'exact', head: true })
-          .eq('creator_id', userProfile.id)   // ใช้ id จาก table users
-
-        if (countError) {
-          console.error('Error counting tasks:', countError)
-        }
-
-        const fullName = `${userProfile.first_name || ''} ${userProfile.last_name || ''}`.trim()
-
-        const userInfo = {
-          name: fullName || '',
-          username: userProfile.username || '',
-          email: userProfile.email || '',
-          faculty: userProfile.faculty || '',
-          isVerified: userProfile.is_verified || false,
-          createdAt: new Date(userProfile.created_at).toLocaleDateString('th-TH', {
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-          }),
-          points: userProfile.points ?? 0,
-          missionsHelped: '0', 
-          missionsCreated: createdCount || 0,  // 👈 โชว์จำนวนโพสต์ที่สร้างจริง
-          medals: '0',
-          skills: [],
-        }
-
-        setUserData(userInfo)
-
-        setEditForm({
-          first_name: userProfile.first_name || '',
-          last_name: userProfile.last_name || '',
-          email: userProfile.email || '',
-          faculty: userProfile.faculty || ''
-        })
+      if (!userProfile) {
+        console.log('No user profile found');
+        setError('ไม่พบข้อมูลโปรไฟล์');
+        return;
       }
+
+      console.log('User profile:', userProfile);
+
+      const { count: createdCount, error: createdCountError } = await supabase
+        .from('tasks')
+        .select('*', { count: 'exact', head: true })
+        .eq('creator_id', userProfile.id);
+
+      const { count: helpedCount, error: helpedCountError } = await supabase
+        .from('task_applications')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', userProfile.id)
+        .eq('status', 'completed');
+      
+      if (createdCountError) {
+        console.error('Error counting created tasks:', createdCountError);
+      }
+      if (helpedCountError) {
+        console.error('Error counting helped tasks:', helpedCountError);
+      }
+      
+      const fullName = `${userProfile.first_name || ''} ${userProfile.last_name || ''}`.trim();
+
+      const userInfo = {
+        name: fullName || 'ยังไม่มีชื่อ-นามสกุล',
+        username: userProfile.username || 'ยังไม่มีชื่อผู้ใช้',
+        email: userProfile.email || 'ยังไม่มีอีเมล',
+        faculty: userProfile.faculty || 'ยังไม่ระบุคณะ',
+        isVerified: userProfile.is_verified || false,
+        createdAt: userProfile.created_at ? new Date(userProfile.created_at).toLocaleDateString('th-TH', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+        }) : 'ยังไม่มีข้อมูลวันสมัคร',
+        points: userProfile.points ?? 0,
+        missionsHelped: helpedCount || 0,
+        missionsCreated: createdCount || 0,
+        medals: '0',
+        skills: [],
+      };
+
+      console.log('Final user info:', userInfo);
+      setUserData(userInfo);
+
+      setEditForm({
+        first_name: userProfile.first_name || '',
+        last_name: userProfile.last_name || '',
+        email: userProfile.email || '',
+        faculty: userProfile.faculty || ''
+      });
+
+      await fetchUserMissions(userProfile.id);
+
+    } catch (error) {
+      console.error('Unexpected error in fetchUserProfile:', error);
+      setError('เกิดข้อผิดพลาดที่ไม่คาดคิด');
+    } finally {
+      setLoading(false);
     }
-  }
+  };
 
-  fetchUserData()
-}, [])
-
+  useEffect(() => {
+    fetchUserProfile();
+  }, []);
 
   const handleEditClick = () => {
-    setShowEditModal(true)
-  }
+    setShowEditModal(true);
+  };
 
   const handleCloseModal = () => {
-    setShowEditModal(false)
-    // Reset form เป็นข้อมูลปัจจุบัน
-    const nameParts = (userData?.name || '').split(' ')
+    setShowEditModal(false);
+    const nameParts = (userData?.name || '').split(' ');
     setEditForm({
       first_name: nameParts[0] || '',
       last_name: nameParts.slice(1).join(' ') || '',
       email: userData?.email || '',
       faculty: userData?.faculty || ''
-    })
-  }
+    });
+  };
 
   const handleInputChange = (e) => {
-    const { name, value } = e.target
+    const { name, value } = e.target;
     setEditForm(prev => ({
       ...prev,
       [name]: value
-    }))
-  }
+    }));
+  };
 
   const handleUpdateProfile = async (e) => {
-    e.preventDefault()
-    setIsUpdating(true)
+    e.preventDefault();
+    setIsUpdating(true);
 
     try {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        alert('ไม่พบข้อมูลผู้ใช้')
-        return
+        alert('ไม่พบข้อมูลผู้ใช้');
+        return;
       }
 
       const { error } = await supabase
@@ -127,69 +359,92 @@ useEffect(() => {
           email: editForm.email,
           faculty: editForm.faculty
         })
-        .eq('auth_id', user.id)
+        .eq('auth_id', user.id);
 
       if (error) {
-        throw error
+        throw error;
       }
 
       setUserData(prev => ({
         ...prev,
-        name: `${editForm.first_name} ${editForm.last_name}`.trim(),
+        name: `${editForm.first_name.trim()} ${editForm.last_name.trim()}`.trim(),
         email: editForm.email,
         faculty: editForm.faculty
-      }))
+      }));
 
-      setShowEditModal(false)
-      alert('อัปเดตโปรไฟล์สำเร็จ!')
+      setShowEditModal(false);
+      alert('อัปเดตโปรไฟล์สำเร็จ!');
 
-      // รีเฟรชข้อมูลใหม่
-      const { data: { user: currentUser } } = await supabase.auth.getUser()
-      if (currentUser) {
-        const { data: userProfile } = await supabase
-          .from('users')
-          .select('username, email, first_name, last_name, faculty, created_at, points, is_verified')
-          .eq('auth_id', currentUser.id)
-          .single()
-
-        if (userProfile) {
-          const updatedFullName = `${userProfile.first_name || ''} ${userProfile.last_name || ''}`.trim()
-          const updatedUserInfo = {
-            name: updatedFullName,
-            username: userProfile.username || '',
-            email: userProfile.email || '',
-            faculty: userProfile.faculty || '',
-            isVerified: userProfile.is_verified || false,
-            createdAt: new Date(userProfile.created_at).toLocaleDateString('th-TH', {
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric',
-            }),
-            points: userProfile.points ?? 0,
-            missionsHelped: '',
-            missionsCreated: '',
-            medals: '',
-            skills: [],
-          }
-          setUserData(updatedUserInfo)
-        }
-      }
     } catch (error) {
-      console.error('Error updating profile:', error)
-      alert('เกิดข้อผิดพลาดในการอัปเดตโปรไฟล์')
+      console.error('Error updating profile:', error);
+      alert('เกิดข้อผิดพลาดในการอัปเดตโปรไฟล์');
     } finally {
-      setIsUpdating(false)
+      setIsUpdating(false);
     }
+  };
+
+  const handleDateClick = (date) => {
+    const formattedDate = moment(date).format('YYYY-MM-DD');
+    const missionsOnDate = missions.filter(m => {
+      if (!m.tasks?.deadline) return false;
+      return moment(m.tasks.deadline).format('YYYY-MM-DD') === formattedDate;
+    });
+    console.log('Selected date missions:', missionsOnDate);
+    setSelectedDateMissions(missionsOnDate);
+  };
+
+  const toArray = (value) => {
+    if (!value) return [];
+    if (Array.isArray(value)) return value;
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [value];
+    } catch {
+      return [value];
+    }
+  };
+
+  if (loading) {
+    return (
+      <>
+        <Navbar onLogout={() => {
+          localStorage.removeItem('supabase.auth.token');
+          window.location.href = '/';
+        }} />
+        <div style={styles.container}>
+          <div style={{ textAlign: 'center', padding: '40px' }}>
+            <p>กำลังโหลดข้อมูล...</p>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  if (error) {
+    return (
+      <>
+        <Navbar onLogout={() => {
+          localStorage.removeItem('supabase.auth.token');
+          window.location.href = '/';
+        }} />
+        <div style={styles.container}>
+          <div style={{ textAlign: 'center', padding: '40px' }}>
+            <p style={{ color: 'red' }}>ข้อผิดพลาด: {error}</p>
+            <button onClick={fetchUserProfile} style={styles.editBtn}>
+              ลองใหม่
+            </button>
+          </div>
+        </div>
+      </>
+    );
   }
 
   return (
     <>
-      <Navbar
-        onLogout={() => {
-          localStorage.removeItem('supabase.auth.token')
-          window.location.href = '/'
-        }}
-      />
+      <Navbar onLogout={() => {
+        localStorage.removeItem('supabase.auth.token');
+        window.location.href = '/';
+      }} />
 
       <div style={styles.container}>
         <div style={styles.headerCard}>
@@ -204,12 +459,10 @@ useEffect(() => {
                   <span style={styles.unverifiedBadge}>⏳ Pending</span>
                 )}
               </div>
-              <p style={styles.infoText}>@{userData?.username || 'ยังไม่มีชื่อผู้ใช้'}</p>
-              <p style={styles.infoText}>{userData?.email || 'ยังไม่มีอีเมล'}</p>
-              <p style={styles.infoText}>{userData?.faculty || 'ยังไม่ระบุคณะ'}</p>
-              <p style={styles.infoText}>
-                {userData?.createdAt ? `เข้าร่วมเมื่อ ${userData.createdAt}` : 'ยังไม่มีข้อมูลวันสมัคร'}
-              </p>
+              <p style={styles.infoText}>@{userData?.username}</p>
+              <p style={styles.infoText}>{userData?.email}</p>
+              <p style={styles.infoText}>{userData?.faculty}</p>
+              <p style={styles.infoText}>เข้าร่วมเมื่อ {userData?.createdAt}</p>
             </div>
           </div>
           <button style={styles.editBtn} onClick={handleEditClick}>
@@ -218,29 +471,58 @@ useEffect(() => {
         </div>
 
         <div style={styles.statsRow}>
-          <StatCard label="แต้มสะสม" value={userData?.points ?? '0'} />
-          <StatCard label="ภารกิจที่ช่วย" value={userData?.missionsHelped || '0'} />
-          <StatCard label="ภารกิจที่สร้าง" value={userData?.missionsCreated || '0'} />
-          <StatCard label="เหรียญรางวัล" value={userData?.medals || '0'} />
+          <StatCard label="แต้มสะสม" value={userData?.points?.toLocaleString() || '0'} />
+          <StatCard label="ภารกิจที่ช่วย" value={userData?.missionsHelped?.toLocaleString() || '0'} />
+          <StatCard label="ภารกิจที่สร้าง" value={userData?.missionsCreated?.toLocaleString() || '0'} />
         </div>
 
-        <div style={styles.tabs}>
-          <button style={styles.tabActive}>ความถนัด</button>
-        </div>
+        <div style={styles.calendarSection}>
+          <h3 style={styles.sectionTitle}>ปฏิทินภารกิจ ({missions.length} ภารกิจ)</h3>
+          <MissionCalendar missions={missions} onDateClick={handleDateClick} />
 
-        <div style={styles.skillsSection}>
-          {userData?.skills?.length > 0 ? (
-            userData.skills.map((skill, idx) => (
-              <span key={idx} style={styles.skillTag}>
-                {skill}
-              </span>
-            ))
-          ) : (
-            <p style={{ color: '#6B7280', fontSize: 14, margin: 0 }}>ยังไม่มีข้อมูลความถนัด</p>
-          )}
+          <div style={styles.missionList}>
+            <h4 style={styles.listTitle}>
+              ภารกิจในวันที่เลือก ({selectedDateMissions.length})
+            </h4>
+            {selectedDateMissions.length > 0 ? (
+              selectedDateMissions.map(mission => (
+                <div key={mission.id} style={styles.missionCard}>
+                  <img
+                    src={toArray(mission.tasks.image_urls)[0] || 'https://via.placeholder.com/150'}
+                    alt={mission.tasks.title}
+                    style={styles.missionImage}
+                    onError={(e) => {
+                      e.target.src = 'https://via.placeholder.com/150';
+                    }}
+                  />
+                  <div style={styles.missionDetails}>
+                    <p style={styles.missionTitle}>{mission.tasks.title}</p>
+                    <p style={styles.missionDeadline}>
+                      <span style={{ fontWeight: '500' }}>กำหนดส่ง:</span>{' '}
+                      {moment(mission.tasks.deadline).format('DD MMMM YYYY HH:mm')}
+                    </p>
+                    <p style={styles.missionPoints}>
+                      <span style={{ fontWeight: '500' }}>แต้ม:</span> {mission.tasks.reward_points?.toLocaleString() || '0'}
+                    </p>
+                    <p style={styles.missionStatus}>
+                      <span style={{ fontWeight: '500' }}>สถานะ:</span>{' '}
+                      <span style={{
+                        color: mission.status === 'completed' ? '#10B981' : '#F59E0B'
+                      }}>
+                        {mission.status === 'completed' ? 'เสร็จสิ้น' : 
+                         mission.status === 'approved' ? 'อนุมัติแล้ว' : mission.status}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p style={{ color: '#6B7280', textAlign: 'center' }}>ไม่มีภารกิจในวันที่เลือก</p>
+            )}
+          </div>
         </div>
       </div>
-
+      
       {showEditModal && (
         <div style={styles.modalOverlay}>
           <div style={styles.modalContent}>
@@ -248,7 +530,6 @@ useEffect(() => {
               <h3 style={styles.modalTitle}>แก้ไขโปรไฟล์</h3>
               <button style={styles.closeButton} onClick={handleCloseModal}>✕</button>
             </div>
-
             <form onSubmit={handleUpdateProfile} style={styles.form}>
               <div style={styles.formRow}>
                 <div style={styles.formGroup}>
@@ -276,7 +557,6 @@ useEffect(() => {
                   />
                 </div>
               </div>
-
               <div style={styles.formGroup}>
                 <label style={styles.label}>อีเมล</label>
                 <input
@@ -289,7 +569,6 @@ useEffect(() => {
                   required
                 />
               </div>
-
               <div style={styles.formGroup}>
                 <label style={styles.label}>คณะ</label>
                 <select
@@ -311,7 +590,6 @@ useEffect(() => {
                   <option value="สำนักวิชาเทคโนโลยีสังคม">สำนักวิชาเทคโนโลยีสังคม</option>
                 </select>
               </div>
-
               <div style={styles.buttonGroup}>
                 <button
                   type="button"
@@ -336,7 +614,7 @@ useEffect(() => {
         </div>
       )}
     </>
-  )
+  );
 }
 
 const styles = {
@@ -439,34 +717,73 @@ const styles = {
     marginTop: '6px',
     fontWeight: '500',
   },
-  tabs: {
-    display: 'flex',
+  calendarSection: {
     marginTop: '32px',
-    gap: '10px',
+    padding: '24px',
+    backgroundColor: '#F0F9FF', // เปลี่ยนเป็นสีฟ้าอ่อนแบบ StatCard
+    borderRadius: '16px',
+    boxShadow: 'none', // ลบเงาออก
   },
-  tabActive: {
-    backgroundColor: '#E0F2FE',
-    border: 'none',
-    padding: '10px 18px',
-    borderRadius: '10px',
-    cursor: 'pointer',
-    color: '#0EA5E9',
+  sectionTitle: {
+    fontSize: '20px',
     fontWeight: '600',
-    fontSize: '14px',
-  },
-  skillsSection: {
-    marginTop: '20px',
-    display: 'flex',
-    gap: '10px',
-    flexWrap: 'wrap',
-  },
-  skillTag: {
-    backgroundColor: '#E5E7EB',
     color: '#111827',
-    padding: '6px 14px',
-    borderRadius: '9999px',
+    marginBottom: '16px',
+  },
+  calendarContainer: {
+    display: 'flex',
+    justifyContent: 'center',
+    marginBottom: '24px',
+  },
+  missionList: {
+    marginTop: '24px',
+  },
+  listTitle: {
+    fontSize: '18px',
+    fontWeight: '600',
+    color: '#374151',
+    marginBottom: '16px',
+  },
+  missionCard: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '16px',
+    padding: '12px',
+    backgroundColor: '#F9FAFB',
+    borderRadius: '12px',
+    marginBottom: '12px',
+    border: '1px solid #E5E7EB',
+  },
+  missionImage: {
+    width: '64px',
+    height: '64px',
+    objectFit: 'cover',
+    borderRadius: '8px',
+  },
+  missionDetails: {
+    flex: 1,
+  },
+  missionTitle: {
+    fontSize: '16px',
+    fontWeight: '600',
+    color: '#1F2937',
+    margin: '0 0 4px 0',
+  },
+  missionDeadline: {
     fontSize: '14px',
-    fontWeight: '500',
+    color: '#4B5563',
+    margin: '0 0 4px 0',
+  },
+  missionPoints: {
+    fontSize: '14px',
+    color: '#10B981',
+    fontWeight: '600',
+    margin: '0 0 4px 0',
+  },
+  missionStatus: {
+    fontSize: '14px',
+    color: '#4B5563',
+    margin: '0',
   },
   modalOverlay: {
     position: 'fixed',
@@ -576,5 +893,5 @@ const styles = {
     fontSize: '14px',
     fontWeight: '500',
     cursor: 'pointer',
-  },
-}
+  }
+};
