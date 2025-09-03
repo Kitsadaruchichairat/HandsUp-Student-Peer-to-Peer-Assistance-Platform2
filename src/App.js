@@ -12,9 +12,11 @@ import AdminLayout from './components/AdminLayout';
 import AdminHome from './pages/AdminHome';
 import AdminRewards from './pages/AdminRewards';
 import AdminReport from './pages/AdminReport';
-import EditPost from './pages/EditPost';  // เพิ่มการนำเข้า EditPost
+import EditPost from './pages/EditPost';
 import MyTasks from './pages/MyTasks';
-import TaskAccept from './pages/TaskAccept';  // เพิ่มการนำเข้า TaskAccept
+import TaskAccept from './pages/TaskAccept';
+import ChatOverlay from './components/ChatOverlay'; // เพิ่มบรรทัดนี้
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -27,7 +29,7 @@ export default function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/post-task" element={<PostTask />} />
         <Route path="/vrify" element={<VerifyCitizen />} />
-e        <Route path="/editpost/:id" element={<EditPost />} />
+        <Route path="/editpost/:id" element={<EditPost />} />
         <Route path="/my-tasks" element={<MyTasks/>} />
         <Route path="/task-accept/:id" element={<TaskAccept />} />
 
@@ -41,6 +43,9 @@ e        <Route path="/editpost/:id" element={<EditPost />} />
           <Route path="/admin/report" element={<AdminReport />} />
         </Route>
       </Routes>
+      
+      {/* Chat Overlay - จะแสดงทุกหน้า */}
+      <ChatOverlay />
     </BrowserRouter>
   );
 }
