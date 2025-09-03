@@ -25,32 +25,32 @@ export default function MyTasks() {
 
     // ดึงข้อมูลผู้ใช้ปัจจุบัน
     // แก้ไขฟังก์ชันนี้ใน MyTasks.js
-const fetchCurrentUser = async () => {
-    try {
-        const { data: { user }, error } = await supabase.auth.getUser();
-        if (error || !user) {
-            navigate('/login');
+    const fetchCurrentUser = async () => {
+        try {
+            const { data: { user }, error } = await supabase.auth.getUser();
+            if (error || !user) {
+                navigate('/login');
+                return null;
+            }
+
+            const { data: userData } = await supabase
+                .from('users')
+                .select('id, username')
+                .eq('auth_id', user.id)
+                .single();
+
+            if (userData) {
+                setCurrentUserId(userData.id);
+                // ✅ เพิ่มบรรทัดนี้: อัปเดต state ของชื่อผู้ใช้
+                setCurrentUserName(userData.username);
+                return userData.id;
+            }
+            return null;
+        } catch (error) {
+            console.error('Error fetching current user:', error);
             return null;
         }
-
-        const { data: userData } = await supabase
-            .from('users')
-            .select('id, username')
-            .eq('auth_id', user.id)
-            .single();
-
-        if (userData) {
-            setCurrentUserId(userData.id);
-            // ✅ เพิ่มบรรทัดนี้: อัปเดต state ของชื่อผู้ใช้
-            setCurrentUserName(userData.username); 
-            return userData.id;
-        }
-        return null;
-    } catch (error) {
-        console.error('Error fetching current user:', error);
-        return null;
-    }
-};
+    };
     // ✅ เพิ่มฟังก์ชันนี้ลงใน MyTasks.js
     // ใช้สำหรับเรียกใช้ RPC เพื่อสร้างการแจ้งเตือนการยกเลิกภารกิจ
     const createCancellationNotification = async ({
@@ -83,6 +83,7 @@ const fetchCurrentUser = async () => {
         }
     };
     // ดึงภารกิจที่รับมาแล้ว
+    // ดึงภารกิจที่รับมาแล้ว
     const fetchAcceptedTasks = async () => {
         if (!currentUserId) return;
 
@@ -90,22 +91,24 @@ const fetchCurrentUser = async () => {
             const { data, error } = await supabase
                 .from('task_applications')
                 .select(`
+                id,
+                status,
+                applied_at,
+                tasks (
                     id,
-                    status,
-                    applied_at,
-                    tasks (
-                        id,
-                        title,
-                        description,
-                        category,
-                        faculty,
-                        reward_points,
-                        deadline,
-                        urgency,
-                        image_urls
-                    )
-                `)
+                    title,
+                    description,
+                    category,
+                    faculty,
+                    reward_points,
+                    deadline,
+                    urgency,
+                    image_urls,
+                    status
+                )
+            `)
                 .eq('user_id', currentUserId)
+                .neq('status', 'cancelled') // 🆕 เพิ่มเงื่อนไขนี้
                 .order('applied_at', { ascending: false });
 
             if (error) {
@@ -216,10 +219,8 @@ const fetchCurrentUser = async () => {
             });
 
             alert('ยกเลิกการรับภารกิจเรียบร้อยแล้ว');
-            // อัปเดต state เพื่อให้ภารกิจที่ยกเลิกหายไปทันที
-            setAcceptedTasks(prevTasks =>
-                prevTasks.filter(app => app.tasks.id !== selectedTaskId)
-            );
+            // เรียกฟังก์ชันดึงข้อมูลล่าสุดจาก Supabase
+            await fetchAcceptedTasks();
             setShowCancelModal(false);
 
         } catch (error) {

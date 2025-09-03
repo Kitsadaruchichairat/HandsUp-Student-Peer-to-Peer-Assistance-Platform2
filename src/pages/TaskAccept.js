@@ -165,34 +165,59 @@ export default function TaskAccept() {
             }
             console.log("🔐 session user:", user?.id);
 
-            const { count: existCount, error: existingErr } = await supabase
+            // ➡️ เปลี่ยน Logic: ดึงข้อมูลที่มีอยู่มาตรวจสอบสถานะ
+            const { data: existingApplication, error: existingErr } = await supabase
                 .from('task_applications')
-                .select('id', { count: 'exact', head: true })
+                .select('id, status')
                 .eq('user_id', currentUserId)
-                .eq('task_id', id);
-            console.log("🔎 existing application -> existCount:", existCount, "existingErr:", existingErr);
+                .eq('task_id', id)
+                .single(); // ใช้ .single() เพื่อให้ได้ข้อมูลแถวเดียว
 
-            if ((existCount ?? 0) > 0) {
+            console.log("🔎 existing application:", existingApplication);
+            console.log("❌ existing application error:", existingErr);
+
+            let resultData;
+            let resultError;
+
+            if (existingApplication && existingApplication.status === 'cancelled') {
+                // ถ้าเคยมีข้อมูลอยู่แล้วและสถานะเป็น cancelled ให้ update สถานะ
+                console.log('🔄 Found a cancelled application. Updating status to "applied".');
+                const { data, error } = await supabase
+                    .from('task_applications')
+                    .update({
+                        status: 'applied',
+                        
+                    })
+                    .eq('id', existingApplication.id)
+                    .select();
+                resultData = data;
+                resultError = error;
+            } else if (existingApplication) {
+                // ถ้ามีข้อมูลอยู่แล้วและสถานะไม่เป็น cancelled (เช่น 'applied' อยู่แล้ว)
                 alert('คุณได้รับภารกิจนี้ไปแล้ว');
                 setShowAcceptModal(false);
                 setAccepting(false);
                 return;
+            } else {
+                // ถ้ายังไม่เคยมีข้อมูลมาก่อน ให้ insert ข้อมูลใหม่
+                console.log('📝 No existing application. Inserting new one.');
+                const { data, error } = await supabase
+                    .from('task_applications')
+                    .insert({
+                        task_id: id,
+                        user_id: currentUserId,
+                        status: 'applied',
+                        applied_at: new Date().toISOString()
+                    })
+                    .select();
+                resultData = data;
+                resultError = error;
             }
+            
+            console.log("✅ Operation result:", resultData, "error:", resultError);
 
-            const { data: appliedRow, error: applyErr } = await supabase
-                .from('task_applications')
-                .insert({
-                    task_id: id,
-                    user_id: currentUserId,
-                    status: 'applied',
-                    applied_at: new Date().toISOString()
-                })
-                .select();
-
-            console.log("📝 insert task_applications -> row:", appliedRow, "error:", applyErr);
-
-            if (applyErr) {
-                console.error('❌ Error applying for task:', applyErr);
+            if (resultError) {
+                console.error('❌ Error during task application:', resultError);
                 alert('เกิดข้อผิดพลาดในการรับภารกิจ');
             } else {
                 console.log('👤 Task creator users.id:', task.creator_id);
