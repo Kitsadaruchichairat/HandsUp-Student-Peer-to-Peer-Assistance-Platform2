@@ -76,14 +76,14 @@ export default function TaskAccept() {
 
             const { data: userData } = await supabase
                 .from('users')
-                .select('id, username') // แก้ไข: เปลี่ยน 'name' เป็น 'username'
+                .select('id, username')
                 .eq('auth_id', user.id)
                 .single();
             console.log("👤 fetchCurrentUser -> auth.user.id:", user?.id);
             console.log("👤 fetchCurrentUser -> users.id/username:", userData?.id, userData?.username);
             if (userData) {
                 setCurrentUserId(userData.id);
-                setCurrentUserName(userData.username || 'ผู้ใช้'); // แก้ไข: เปลี่ยน userData.name เป็น userData.username
+                setCurrentUserName(userData.username || 'ผู้ใช้');
                 return userData.id;
             }
             return null;
@@ -120,8 +120,32 @@ export default function TaskAccept() {
             console.error('💥 Unexpected error in createNotification:', e);
         }
     };
+    
+    // ✅ แก้ไข: เพิ่ม taskId เป็น argument
+    const createInitialChatMessage = async (taskId, senderId, receiverId) => {
+        try {
+            console.log("🔍 Attempting to create chat message with task_id:", taskId, ", sender_id:", senderId, "and receiver_id:", receiverId);
+            const { data, error } = await supabase
+                .from('messages')
+                .insert({
+                    task_id: taskId, // ✅ เพิ่มบรรทัดนี้
+                    sender_id: senderId,
+                    receiver_id: receiverId,
+                    message: "ผู้รับภารกิจได้เข้าร่วมการสนทนา",
+                    created_at: new Date().toISOString(),
+                    is_read: false,
+                })
+                .select(); 
+            if (error) {
+                console.error("❌ Error creating initial chat message:", error);
+            } else {
+                console.log("✅ Initial chat message created successfully:", data);
+            }
+        } catch (e) {
+            console.error("💥 Unexpected error in createInitialChatMessage:", e);
+        }
+    };
 
-    // ✅ โค้ดที่แก้ไขแล้ว: ลบเงื่อนไข if/else ออกจาก useEffect
     useEffect(() => {
         console.log("useEffect called with id:", id);
 
@@ -165,13 +189,12 @@ export default function TaskAccept() {
             }
             console.log("🔐 session user:", user?.id);
 
-            // ➡️ เปลี่ยน Logic: ดึงข้อมูลที่มีอยู่มาตรวจสอบสถานะ
             const { data: existingApplication, error: existingErr } = await supabase
                 .from('task_applications')
                 .select('id, status')
                 .eq('user_id', currentUserId)
                 .eq('task_id', id)
-                .single(); // ใช้ .single() เพื่อให้ได้ข้อมูลแถวเดียว
+                .single(); 
 
             console.log("🔎 existing application:", existingApplication);
             console.log("❌ existing application error:", existingErr);
@@ -180,7 +203,6 @@ export default function TaskAccept() {
             let resultError;
 
             if (existingApplication && existingApplication.status === 'cancelled') {
-                // ถ้าเคยมีข้อมูลอยู่แล้วและสถานะเป็น cancelled ให้ update สถานะ
                 console.log('🔄 Found a cancelled application. Updating status to "applied".');
                 const { data, error } = await supabase
                     .from('task_applications')
@@ -193,13 +215,11 @@ export default function TaskAccept() {
                 resultData = data;
                 resultError = error;
             } else if (existingApplication) {
-                // ถ้ามีข้อมูลอยู่แล้วและสถานะไม่เป็น cancelled (เช่น 'applied' อยู่แล้ว)
                 alert('คุณได้รับภารกิจนี้ไปแล้ว');
                 setShowAcceptModal(false);
                 setAccepting(false);
                 return;
             } else {
-                // ถ้ายังไม่เคยมีข้อมูลมาก่อน ให้ insert ข้อมูลใหม่
                 console.log('📝 No existing application. Inserting new one.');
                 const { data, error } = await supabase
                     .from('task_applications')
@@ -220,6 +240,14 @@ export default function TaskAccept() {
                 console.error('❌ Error during task application:', resultError);
                 alert('เกิดข้อผิดพลาดในการรับภารกิจ');
             } else {
+                // ✅ แก้ไข: เพิ่ม task.id ในการเรียกใช้ฟังก์ชัน
+                if (currentUserId && task.creator_id && task.id) {
+                     await createInitialChatMessage(task.id, currentUserId, task.creator_id);
+                } else {
+                    console.error("❌ Cannot create initial chat message. Missing user IDs or task ID.");
+                }
+
+                
                 console.log('👤 Task creator users.id:', task.creator_id);
                 console.log('🔍 Debug task data:', {
                     taskId: task.id,
