@@ -8,6 +8,7 @@ const ChatOverlay = () => {
     const [selectedChat, setSelectedChat] = useState(null);
     const [messages, setMessages] = useState([]);
     const [newMessage, setNewMessage] = useState("");
+    const [taskDetails, setTaskDetails] = useState(null); // เพิ่ม state สำหรับข้อมูลภารกิจ
     const chatEndRef = useRef(null);
 
     // Load current user
@@ -131,6 +132,30 @@ const ChatOverlay = () => {
         return () => supabase.removeChannel(channel);
     }, [currentUserId, selectedChat]);
 
+    // Fetch task details when selectedChat changes
+    useEffect(() => {
+        if (!selectedChat?.taskId) {
+            setTaskDetails(null);
+            return;
+        }
+
+        const fetchTaskDetails = async () => {
+            const { data, error } = await supabase
+                .from("tasks")
+                .select("id, title, deadline, image_urls")
+                .eq("id", selectedChat.taskId)
+                .single();
+
+            if (!error) {
+                setTaskDetails(data);
+            } else {
+                console.error("Error fetching task details:", error);
+            }
+        };
+
+        fetchTaskDetails();
+    }, [selectedChat]);
+
     // Auto-scroll to the latest message
     useEffect(() => {
         chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -155,6 +180,33 @@ const ChatOverlay = () => {
     const handleBackToChatList = () => {
         setSelectedChat(null);
         setMessages([]);
+        setTaskDetails(null);
+    };
+
+    // Helper function to format date
+    const formatDate = (dateString) => {
+        if (!dateString) return '-';
+        try {
+            return new Date(dateString).toLocaleDateString('th-TH', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric'
+            });
+        } catch {
+            return dateString;
+        }
+    };
+
+    // Helper function to parse image URLs
+    const toArray = (value) => {
+        if (!value) return [];
+        if (Array.isArray(value)) return value;
+        try {
+            const parsed = JSON.parse(value);
+            return Array.isArray(parsed) ? parsed : [value];
+        } catch {
+            return [value];
+        }
     };
 
     return (
@@ -228,6 +280,57 @@ const ChatOverlay = () => {
                         </button>
                     </div>
                     
+                    {/* Task Details Card - ย้ายมาไว้ด้านบน */}
+                    {selectedChat && taskDetails && (
+                        <div style={{
+                            background: '#f8fafc',
+                            borderRadius: '0 0 12px 12px',
+                            padding: '12px 20px',
+                            border: '1px solid #e2e8f0',
+                            borderTop: 'none',
+                            display: 'flex',
+                            gap: '12px',
+                            alignItems: 'center'
+                        }}>
+                            {/* Task Image */}
+                            {toArray(taskDetails.image_urls).length > 0 && (
+                                <img
+                                    src={toArray(taskDetails.image_urls)[0]}
+                                    alt=""
+                                    style={{
+                                        width: '50px',
+                                        height: '50px',
+                                        borderRadius: '8px',
+                                        objectFit: 'cover',
+                                        flexShrink: 0
+                                    }}
+                                />
+                            )}
+                            
+                            {/* Task Info */}
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                                <h4 style={{
+                                    margin: '0 0 4px 0',
+                                    fontSize: '14px',
+                                    fontWeight: '600',
+                                    color: '#374151',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap'
+                                }}>
+                                    {taskDetails.title}
+                                </h4>
+                                <p style={{
+                                    margin: 0,
+                                    fontSize: '12px',
+                                    color: '#6b7280'
+                                }}>
+                                    กำหนดส่ง: {formatDate(taskDetails.deadline)}
+                                </p>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Content - Main chat UI based on selectedChat state */}
                     <div style={{ 
                         flex: 1, 
@@ -258,7 +361,7 @@ const ChatOverlay = () => {
                                                     borderRadius: "12px",
                                                     maxWidth: "70%",
                                                     alignSelf: msg.sender_id === currentUserId ? "flex-end" : "flex-start",
-                                                    background: msg.sender_id === currentUserId ? "#3b82f6" : "#e5e7eb",
+                                                    background: msg.sender_id === currentUserId ? "#0077c2" : "#e5e7eb",
                                                     color: msg.sender_id === currentUserId ? "#fff" : "#111827",
                                                 }}
                                             >
@@ -268,6 +371,7 @@ const ChatOverlay = () => {
                                     )}
                                     <div ref={chatEndRef} />
                                 </div>
+
                                 {/* Input and Send button */}
                                 <div style={{
                                     display: 'flex',
@@ -285,11 +389,16 @@ const ChatOverlay = () => {
                                             border: "1px solid #d1d5db",
                                             borderRadius: "8px",
                                         }}
+                                        onKeyPress={(e) => {
+                                            if (e.key === 'Enter') {
+                                                handleSend();
+                                            }
+                                        }}
                                     />
                                     <button onClick={handleSend} style={{
                                         padding: "10px 16px",
                                         border: "none",
-                                        background: "#3b82f6",
+                                        background: "#0077c2",
                                         color: "#fff",
                                         borderRadius: "8px",
                                         cursor: "pointer",
