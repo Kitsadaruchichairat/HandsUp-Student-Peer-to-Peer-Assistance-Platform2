@@ -21,6 +21,48 @@ export default function MyTasks() {
     const [taskDetails, setTaskDetails] = useState(null);
     // ✅ เพิ่มบรรทัดนี้ลงไปพร้อมกับบรรทัดอื่นๆ ที่ประกาศ state
     const [currentUserName, setCurrentUserName] = useState('');
+    // ✅ เพิ่ม state สำหรับการแจ้งเตือนและ modal เมื่อภารกิจหมดอายุ
+    const [showExpirationModal, setShowExpirationModal] = useState(false);
+    const [expiredTaskId, setExpiredTaskId] = useState(null);
+    const [expiredTaskTitle, setExpiredTaskTitle] = useState('');
+
+
+    // ✅ เพิ่มฟังก์ชันสำหรับสร้างการแจ้งเตือนภารกิจหมดอายุ
+    const createExpirationNotification = async (taskId, taskTitle, creatorId) => {
+    try {
+        const { data, error } = await supabase
+            .from('notifications')
+            .insert([{
+                user_id: creatorId,
+                message: `ภารกิจ "${taskTitle}" หมดอายุแล้ว`,
+                task_id: taskId,
+                is_read: false,
+                type: 'expiration'
+            }]);
+        if (error) {
+            console.error('Error creating expiration notification:', error);
+        } else {
+            console.log('Expiration notification created successfully.');
+        }
+    } catch (error) {
+        console.error('Unexpected error in createExpirationNotification:', error);
+    }
+};
+
+
+// ✅ แก้ไขฟังก์ชัน handleRenewTask
+const handleRenewTask = (taskId) => {
+    // นำทางไปยังหน้าแก้ไขภารกิจ พร้อมส่ง taskId ไปด้วย
+    navigate(`/editpost/${taskId}`, { state: { fromMyTasks: true } });
+};
+
+// ✅ แก้ไขฟังก์ชัน handleDeleteTask
+const handleDeleteTask = (taskId, taskTitle) => {
+    // ตั้งค่า state เพื่อแสดง modal ยืนยันการลบ
+    setSelectedPostId(taskId);
+    setSelectedPostTitle(taskTitle);
+    setShowDeleteModal(true);
+};
 
 
     // ดึงข้อมูลผู้ใช้ปัจจุบัน
@@ -129,7 +171,7 @@ export default function MyTasks() {
         try {
             const { data, error } = await supabase
                 .from('tasks')
-                .select('*')
+                .select(`*, task_applications(status)`)
                 .eq('creator_id', currentUserId)
                 .order('created_at', { ascending: false });
 
@@ -138,11 +180,59 @@ export default function MyTasks() {
                 return;
             }
 
-            setCreatedTasks(data || []);
+            const now = new Date();
+            const tasksToUpdate = [];
+            const notificationsToSend = [];
+            const expiredTasks = [];
+
+            // ตรวจสอบและอัปเดตสถานะของภารกิจที่หมดอายุ
+            for (const task of data) {
+                if (task.deadline && new Date(task.deadline) < now && task.expired_status !== 'expired') {
+                    tasksToUpdate.push(task.id);  // จัดการกับภารกิจที่หมดอายุ
+                    notificationsToSend.push({
+                        id: task.id,
+                        title: task.title,
+                        creatorId: task.creator_id
+                    });
+                    expiredTasks.push(task);
+                }
+            }
+
+            // อัปเดตสถานะของภารกิจที่หมดอายุ
+            if (tasksToUpdate.length > 0) {
+                const { error: updateError } = await supabase
+                    .from('tasks')
+                    .update({ expired_status: 'expired' })
+                    .in('id', tasksToUpdate);
+
+                if (updateError) {
+                    console.error('Error updating task status to expired:', updateError);
+                } else {
+                    // ส่งการแจ้งเตือนให้เจ้าของภารกิจ
+                    notificationsToSend.forEach(n => {
+                        createExpirationNotification(n.id, n.title, n.creatorId);
+                    });
+                    if (expiredTasks.length > 0) {
+                        const firstExpiredTask = expiredTasks[0];
+                        showExpirationNotificationModal(firstExpiredTask.id, firstExpiredTask.title);
+                    }
+                }
+            }
+
+            // กรองภารกิจที่หมดอายุออกจากรายการที่จะแสดง
+            const mappedData = data.map(task => ({
+                ...task,
+                current_applicants: task.task_applications.filter(app => app.status === 'pending').length,
+            }));
+
+            setCreatedTasks(mappedData || []);
         } catch (error) {
             console.error('Unexpected error:', error);
+        } finally {
+            setLoading(false);
         }
     };
+
 
     useEffect(() => {
         fetchCurrentUser();
@@ -228,6 +318,42 @@ export default function MyTasks() {
             alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
         }
     };
+    // ✅ ฟังก์ชันสำหรับแสดง Modal แจ้งเตือนเมื่อภารกิจหมดอายุ
+    const showExpirationNotificationModal = (taskId, taskTitle) => {
+        setExpiredTaskId(taskId);
+        setExpiredTaskTitle(taskTitle);
+        setShowExpirationModal(true);
+    };
+
+    // ✅ ฟังก์ชันเมื่อกดปุ่มแก้ไขใน Modal
+    const handleEditExpiredTask = async () => {
+        if (expiredTaskId) {
+            const oneWeekFromNow = new Date();
+            oneWeekFromNow.setDate(oneWeekFromNow.getDate() + 7);
+
+            const { data, error } = await supabase
+                .from('tasks')
+                .update({ deadline: oneWeekFromNow.toISOString(), status: 'open' })
+                .eq('id', expiredTaskId);
+
+            if (error) {
+                console.error('Error renewing task:', error);
+            } else {
+                console.log('Task renewed successfully:', data);
+                fetchCreatedTasks(currentUserId);
+            }
+
+            setShowExpirationModal(false);
+        }
+    };
+
+    const handleDeleteExpiredTask = () => {
+        if (expiredTaskId) {
+            handleDeletePost(expiredTaskId, expiredTaskTitle);
+            setShowExpirationModal(false);
+        }
+    };
+
 
     // ฟังก์ชันสำหรับลบโพสต์ (นำมาจาก Home.js)
     const handleDeletePost = (postId, postTitle) => {
@@ -368,6 +494,9 @@ export default function MyTasks() {
                         </button>
                     </div>
 
+
+
+
                     {/* เนื้อหาตามแท็บ */}
                     {activeTab === 'accepted' ? (
                         <div style={styles.content}>
@@ -486,31 +615,36 @@ export default function MyTasks() {
                                         const images = toArray(task.image_urls);
                                         const urgency = (task.urgency || 'ไม่ด่วน').trim();
 
+                                        // แสดงปุ่มต่ออายุหรือลบถ้าภารกิจหมดอายุ
+                                        const isExpired = task.expired_status === 'expired';
+
                                         return (
                                             <div key={task.id} style={styles.card}>
                                                 {/* Icon สำหรับลบโพสต์ (ใหม่) */}
-                                                <div style={styles.deleteIconContainer}>
-                                                    <button
-                                                        style={styles.deleteIconButton}
-                                                        onClick={() => handleDeletePost(task.id, task.title)}
-                                                    >
-                                                        🗑️
-                                                    </button>
-                                                </div>
+                                                {isExpired && (
+                                                    <div>
+                                                        <p>ภารกิจ "{task.title}" หมดอายุแล้ว</p>
+                                                        <button onClick={() => handleRenewTask(task.id)}>ต่ออายุภารกิจ</button>
+                                                        <button onClick={() => handleDeleteTask(task.id)}>ลบภารกิจ</button>
+                                                    </div>
+                                                )}
 
                                                 <div style={styles.statusRow}>
                                                     <span style={{ ...styles.badge, background: '#E7F1FF', color: '#1D4ED8' }}>
                                                         ภารกิจของคุณ
                                                     </span>
-                                                    <span style={{
-                                                        ...styles.badge,
-                                                        background: urgency === 'ด่วน' ? '#FEE2E2' : urgency === 'ปานกลาง' ? '#FEF3C7' : '#DCFCE7',
-                                                        color: urgency === 'ด่วน' ? '#B91C1C' : urgency === 'ปานกลาง' ? '#92400E' : '#166534'
-                                                    }}>
+                                                    <span
+                                                        style={{
+                                                            ...styles.badge,
+                                                            background: urgency === 'ด่วน' ? '#FEE2E2' : urgency === 'ปานกลาง' ? '#FEF3C7' : '#DCFCE7',
+                                                            color: urgency === 'ด่วน' ? '#B91C1C' : urgency === 'ปานกลาง' ? '#92400E' : '#166534',
+                                                        }}
+                                                    >
                                                         {urgency}
                                                     </span>
                                                 </div>
 
+                                                {/* รูปภาพ */}
                                                 <div style={styles.imageWrap}>
                                                     {images.length === 0 ? (
                                                         <div style={styles.imagePlaceholder}>🖼️</div>
@@ -541,7 +675,7 @@ export default function MyTasks() {
                                                 <div style={styles.btnRow}>
                                                     <button
                                                         style={styles.secondaryBtn}
-                                                        onClick={() => setTaskDetails(task)}
+                                                        onClick={() => setTaskDetails(task)} // ✅ เปิด modal
                                                     >
                                                         ดูรายละเอียด
                                                     </button>
@@ -558,6 +692,7 @@ export default function MyTasks() {
                                     })}
                                 </div>
                             )}
+
                         </div>
                     )}
                 </div>
@@ -632,6 +767,38 @@ export default function MyTasks() {
                         </div>
                     </div>
                 )}
+                {/* ✅ Expiration Notification Modal */}
+                {showExpirationModal && (
+                    <div style={styles.modalOverlay}>
+                        <div style={styles.modalContent}>
+                            <div style={styles.modalHeader}>
+                                <div style={{ ...styles.modalIcon, backgroundColor: '#f59e0b' }}>
+                                    <i className="fa-solid fa-exclamation"></i>
+                                </div>
+                                <h4 style={styles.modalTitle}>ภารกิจหมดอายุแล้ว</h4>
+                            </div>
+                            <p style={styles.modalMessage}>
+                                ภารกิจ "{expiredTaskTitle}" ได้หมดอายุลงแล้ว <br /> คุณสามารถแก้ไขเพื่อต่ออายุหรือลบภารกิจนี้ได้
+                            </p>
+                            <div style={styles.modalButtons}>
+                                {/* ✅ ปุ่มที่จะเรียกใช้ฟังก์ชัน handleEditExpiredTask */}
+                                <button
+                                    style={styles.modalConfirmButton}
+                                    onClick={handleEditExpiredTask}
+                                >
+                                    แก้ไข (ต่ออายุ)
+                                </button>
+                                {/* ✅ ปุ่มที่จะเรียกใช้ฟังก์ชัน handleDeleteExpiredTask */}
+                                <button
+                                    style={styles.modalCancelButton}
+                                    onClick={handleDeleteExpiredTask}
+                                >
+                                    ลบ
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
         </>
     );
@@ -639,6 +806,30 @@ export default function MyTasks() {
 
 
 const styles = {
+    modalConfirmButton: {
+        backgroundColor: '#f59e0b',
+        color: '#ffffff',
+        border: 'none',
+        padding: '12px 24px',
+        borderRadius: '10px',
+        fontWeight: '600',
+        fontSize: '14px',
+        cursor: 'pointer',
+        transition: 'all 0.3s ease',
+        fontFamily: 'inherit'
+    },
+    modalCancelButton: {
+        background: '#f1f5f9',
+        color: '#475569',
+        border: '1px solid #e2e8f0',
+        borderRadius: '10px',
+        padding: '12px 24px',
+        fontWeight: '600',
+        fontSize: '14px',
+        cursor: 'pointer',
+        transition: 'all 0.3s ease',
+        fontFamily: 'inherit'
+    },
     page: {
         backgroundColor: '#eaf2fd',
         minHeight: '100vh',

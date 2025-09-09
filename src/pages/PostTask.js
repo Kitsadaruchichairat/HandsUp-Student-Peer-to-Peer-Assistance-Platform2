@@ -1,9 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react'; 
+import React, { useState, useEffect, useRef } from 'react';
 import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
-import { useNavigate } from 'react-router-dom'; 
+import { useNavigate } from 'react-router-dom';
 
-const IMAGE_BUCKET = 'images';   
+const IMAGE_BUCKET = 'images';
 const MAX_MB = 5;  // ขนาดไฟล์สูงสุด
 
 export default function PostTask() {
@@ -14,11 +14,12 @@ export default function PostTask() {
     description: '',
     category: '',
     faculty: '',
-    reward_points: '', 
+    reward_points: '',
     deadline: '',
     urgency: 'ไม่ด่วน',
     creator_id: '',
-    posted_by: ''
+    posted_by: '',
+    max_applicants: 1 // เพิ่มค่าเริ่มต้น
   });
 
   const [file, setFile] = useState(null);       // File | null
@@ -59,47 +60,47 @@ export default function PostTask() {
   const [statusMessage, setStatusMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
-  const [modalType, setModalType] = useState('success'); 
+  const [modalType, setModalType] = useState('success');
 
   const fetchUser = async () => {
-  try {
-    // 1. ดึง ID ของผู้ใช้จากตาราง auth.users (ID ที่มาจากการล็อกอิน)
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) {
-      console.error('Error fetching user from auth:', authError);
-      showModalMessage('กรุณาเข้าสู่ระบบก่อนสร้างภารกิจ', 'error');
-      return;
+    try {
+      // 1. ดึง ID ของผู้ใช้จากตาราง auth.users (ID ที่มาจากการล็อกอิน)
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) {
+        console.error('Error fetching user from auth:', authError);
+        showModalMessage('กรุณาเข้าสู่ระบบก่อนสร้างภารกิจ', 'error');
+        return;
+      }
+
+      // 2. ใช้ auth.users ID เพื่อค้นหา ID ที่ถูกต้องในตาราง public.users
+      const { data: publicUserData, error: publicUserError } = await supabase
+        .from('users')
+        .select('id')
+        .eq('auth_id', user.id) // ใช้ auth_id ที่เชื่อมโยงกัน
+        .single();
+
+      if (publicUserError || !publicUserData) {
+        console.error('User not found in public.users table:', publicUserError);
+        showModalMessage('ไม่พบข้อมูลผู้ใช้ กรุณาเข้าสู่ระบบใหม่', 'error');
+        return;
+      }
+
+      // 3. ตั้งค่า creator_id ด้วย ID ที่ถูกต้องจาก public.users
+      setFormData(prev => ({
+        ...prev,
+        creator_id: publicUserData.id,
+        posted_by: user.email || user.id
+      }));
+
+    } catch (err) {
+      console.error('Unexpected error in fetchUser:', err);
+      showModalMessage('เกิดข้อผิดพลาดในการดึงข้อมูลผู้ใช้', 'error');
     }
-
-    // 2. ใช้ auth.users ID เพื่อค้นหา ID ที่ถูกต้องในตาราง public.users
-    const { data: publicUserData, error: publicUserError } = await supabase
-      .from('users')
-      .select('id')
-      .eq('auth_id', user.id) // ใช้ auth_id ที่เชื่อมโยงกัน
-      .single();
-
-    if (publicUserError || !publicUserData) {
-      console.error('User not found in public.users table:', publicUserError);
-      showModalMessage('ไม่พบข้อมูลผู้ใช้ กรุณาเข้าสู่ระบบใหม่', 'error');
-      return;
-    }
-
-    // 3. ตั้งค่า creator_id ด้วย ID ที่ถูกต้องจาก public.users
-    setFormData(prev => ({
-      ...prev,
-      creator_id: publicUserData.id,
-      posted_by: user.email || user.id
-    }));
-
-  } catch (err) {
-    console.error('Unexpected error in fetchUser:', err);
-    showModalMessage('เกิดข้อผิดพลาดในการดึงข้อมูลผู้ใช้', 'error');
-  }
-};
+  };
 
   useEffect(() => {
     fetchUser();
-  }, []); 
+  }, []);
 
   const showModalMessage = (message, type = 'success') => {
     setStatusMessage(message);
@@ -107,13 +108,13 @@ export default function PostTask() {
     setShowModal(true);
   };
 
-  const closeModal = () => { 
-    setShowModal(false); 
+  const closeModal = () => {
+    setShowModal(false);
     setStatusMessage('');
     if (modalType === 'success') {
       setTimeout(() => {
-        navigate('/home');  
-      }, 1000); 
+        navigate('/home');
+      }, 1000);
     }
   };
 
@@ -138,7 +139,7 @@ export default function PostTask() {
       return showModalMessage('ไม่พบข้อมูลผู้ใช้ กรุณาเข้าสู่ระบบใหม่', 'error'), false;
 
     const selectedDate = new Date(formData.deadline);
-    const today = new Date(); today.setHours(0,0,0,0);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
     if (selectedDate < today)
       return showModalMessage('วันที่สิ้นสุดต้องไม่เป็นวันในอดีต', 'error'), false;
 
@@ -146,47 +147,47 @@ export default function PostTask() {
   };
 
   // ...ในฟังก์ชัน handleSubmit
-const handleSubmit = async (e) => {
-  e.preventDefault();
-  if (!validateForm()) return;
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validateForm()) return;
 
-  setLoading(true);
+    setLoading(true);
 
-  // *** เพิ่มโค้ดส่วนนี้เพื่อตรวจสอบค่า ***
-  console.log('--- Before submitting task ---');
-  console.log('Creator ID to be sent:', formData.creator_id);
-  console.log('Posted by:', formData.posted_by);
-  console.log('-----------------------------');
+    // *** เพิ่มโค้ดส่วนนี้เพื่อตรวจสอบค่า ***
+    console.log('--- Before submitting task ---');
+    console.log('Creator ID to be sent:', formData.creator_id);
+    console.log('Posted by:', formData.posted_by);
+    console.log('-----------------------------');
 
-  try {
-    const imageUrl = await uploadImage(); 
+    try {
+      const imageUrl = await uploadImage();
 
-    const taskData = {
-      title: formData.title.trim(),
-      description: formData.description.trim(),
-      category: formData.category,
-      faculty: formData.faculty,
-      reward_points: parseInt(formData.reward_points, 10),
-      deadline: formData.deadline,
-      urgency: formData.urgency,
-      creator_id: formData.creator_id, // ค่านี้แหละที่เราอยากตรวจสอบ
-      posted_by: formData.posted_by,
-      image_urls: imageUrl ? [imageUrl] : [] 
-    };
+      const taskData = {
+        title: formData.title.trim(),
+        description: formData.description.trim(),
+        category: formData.category,
+        faculty: formData.faculty,
+        reward_points: parseInt(formData.reward_points, 10),
+        deadline: formData.deadline,
+        urgency: formData.urgency,
+        creator_id: formData.creator_id, // ค่านี้แหละที่เราอยากตรวจสอบ
+        posted_by: formData.posted_by,
+        image_urls: imageUrl ? [imageUrl] : []
+      };
 
-    const { data, error } = await supabase
-      .from('tasks')                  
-      .insert([taskData])
-      .select();
+      const { data, error } = await supabase
+        .from('tasks')
+        .insert([taskData])
+        .select();
 
-    if (error) {
-      console.error('Supabase error:', error);
-      const errorMessage = error.message || error.details || error.hint || `รหัสข้อผิดพลาด: ${error.code}`;
-      showModalMessage(`เกิดข้อผิดพลาด: ${errorMessage}`, 'error');
-      setLoading(false);
-      return;
-    }
-    //...
+      if (error) {
+        console.error('Supabase error:', error);
+        const errorMessage = error.message || error.details || error.hint || `รหัสข้อผิดพลาด: ${error.code}`;
+        showModalMessage(`เกิดข้อผิดพลาด: ${errorMessage}`, 'error');
+        setLoading(false);
+        return;
+      }
+      //...
 
       showModalMessage('สร้างภารกิจสำเร็จแล้ว!', 'success');
 
@@ -397,11 +398,26 @@ const handleSubmit = async (e) => {
                 </div>
               </div>
 
+              <div style={styles.inputGroup}>
+                <label style={styles.label}>จำนวนคนทำงานที่ต้องการ *</label>
+                <input
+                  style={styles.input}
+                  name="max_applicants"
+                  type="number"
+                  min="1" // ตั้งค่าให้ไม่น้อยกว่า 1
+                  placeholder="1"
+                  value={formData.max_applicants}
+                  onChange={handleChange}
+                  required
+                  disabled={loading}
+                />
+              </div>
+              
               {/* ระดับความเร่งด่วน */}
               <div style={styles.inputGroup}>
                 <label style={styles.label}>ระดับความเร่งด่วน</label>
                 <div style={styles.urgencyContainer}>
-                  {[ { value: 'ไม่ด่วน', color: '#10b981' }, { value: 'ปานกลาง', color: '#f59e0b' }, { value: 'ด่วน', color: '#ef4444' }]
+                  {[{ value: 'ไม่ด่วน', color: '#10b981' }, { value: 'ปานกลาง', color: '#f59e0b' }, { value: 'ด่วน', color: '#ef4444' }]
                     .map(({ value, color }) => (
                       <button
                         type="button"
@@ -458,7 +474,7 @@ const handleSubmit = async (e) => {
 }
 
 
-const styles = { 
+const styles = {
 
   page: {
     backgroundColor: '#f8fafc',

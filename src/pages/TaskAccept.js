@@ -17,7 +17,7 @@ export default function TaskAccept() {
     const [accepting, setAccepting] = useState(false);
 
     console.log("ID from useParams:", id);
-   
+
 
     const fetchTaskDetails = async () => {
         try {
@@ -35,6 +35,13 @@ export default function TaskAccept() {
             }
             setTask(data);
             console.log("🗂️ fetchTaskDetails -> task:", data);
+
+            // ตรวจสอบภารกิจว่าหมดอายุหรือยัง
+            if (new Date(data.deadline) < new Date() && data.status === 'expired') {
+                alert('ภารกิจนี้หมดอายุแล้ว');
+                navigate('/home'); // พาผู้ใช้กลับไปที่หน้า home
+                return;
+            }
             console.log("🔍 Task creator_id:", data?.creator_id);
             return data;
         } catch (error) {
@@ -44,6 +51,7 @@ export default function TaskAccept() {
             return null;
         }
     };
+
 
     const fetchTaskApplication = async (userId) => {
         try {
@@ -110,7 +118,7 @@ export default function TaskAccept() {
                 _applicant_name: applicantName,
                 _task_title: taskTitle,
             });
-    
+
             if (error) {
                 console.error("❌ createNotification function error:", error);
             } else {
@@ -120,7 +128,8 @@ export default function TaskAccept() {
             console.error('💥 Unexpected error in createNotification:', e);
         }
     };
-    
+
+
     // ✅ แก้ไข: เพิ่ม taskId เป็น argument
     const createInitialChatMessage = async (taskId, senderId, receiverId) => {
         try {
@@ -135,7 +144,7 @@ export default function TaskAccept() {
                     created_at: new Date().toISOString(),
                     is_read: false,
                 })
-                .select(); 
+                .select();
             if (error) {
                 console.error("❌ Error creating initial chat message:", error);
             } else {
@@ -160,9 +169,9 @@ export default function TaskAccept() {
             }
             setLoading(false);
         };
-        
+
         loadData();
-        
+
     }, [id]);
 
     const handleAcceptTask = async () => {
@@ -180,21 +189,21 @@ export default function TaskAccept() {
         console.log("➡️ confirmAcceptTask START", { currentUserId, task });
 
         try {
-            const { data: { user }, error: authError } = await supabase.auth.getUser();
-            if (authError || !user) {
-                console.error('User not authenticated:', authError);
-                alert('ไม่สามารถตรวจสอบผู้ใช้ได้ กรุณาเข้าสู่ระบบอีกครั้ง');
+            // ตรวจสอบสถานะของภารกิจว่าหมดอายุหรือไม่
+            if (new Date(task.deadline) < new Date() && task.status === 'expired') {
+                alert('ภารกิจนี้หมดอายุแล้ว');
                 setAccepting(false);
+                navigate('/home');
                 return;
             }
-            console.log("🔐 session user:", user?.id);
 
+            // ฟังก์ชันการรับภารกิจ
             const { data: existingApplication, error: existingErr } = await supabase
                 .from('task_applications')
                 .select('id, status')
                 .eq('user_id', currentUserId)
                 .eq('task_id', id)
-                .single(); 
+                .single();
 
             console.log("🔎 existing application:", existingApplication);
             console.log("❌ existing application error:", existingErr);
@@ -208,7 +217,6 @@ export default function TaskAccept() {
                     .from('task_applications')
                     .update({
                         status: 'applied',
-                        
                     })
                     .eq('id', existingApplication.id)
                     .select();
@@ -233,49 +241,18 @@ export default function TaskAccept() {
                 resultData = data;
                 resultError = error;
             }
-            
-            console.log("✅ Operation result:", resultData, "error:", resultError);
 
             if (resultError) {
                 console.error('❌ Error during task application:', resultError);
                 alert('เกิดข้อผิดพลาดในการรับภารกิจ');
             } else {
-                // ✅ แก้ไข: เพิ่ม task.id ในการเรียกใช้ฟังก์ชัน
-                if (currentUserId && task.creator_id && task.id) {
-                     await createInitialChatMessage(task.id, currentUserId, task.creator_id);
-                } else {
-                    console.error("❌ Cannot create initial chat message. Missing user IDs or task ID.");
-                }
-
-                
-                console.log('👤 Task creator users.id:', task.creator_id);
-                console.log('🔍 Debug task data:', {
+                await createNotification({
                     taskId: task.id,
                     creatorUserId: task.creator_id,
                     applicantUserId: currentUserId,
                     applicantName: currentUserName,
                     taskTitle: task.title
                 });
-
-                if (!task.creator_id) {
-                    console.error('❌ task.creator_id is null or undefined!');
-                    alert('ไม่พบข้อมูลเจ้าของภารกิจ');
-                    return;
-                }
-
-                try {
-                    console.log('🔔 Calling createNotification...');
-                    await createNotification({
-                        taskId: task.id,
-                        creatorUserId: task.creator_id,
-                        applicantUserId: currentUserId,
-                        applicantName: currentUserName,
-                        taskTitle: task.title
-                    });
-                    console.log('✅ createNotification completed successfully');
-                } catch (notificationError) {
-                    console.error('❌ Error in createNotification:', notificationError);
-                }
 
                 alert('รับภารกิจเรียบร้อยแล้ว!');
                 setShowAcceptModal(false);
@@ -288,6 +265,7 @@ export default function TaskAccept() {
             setAccepting(false);
         }
     };
+
 
     const formatDate = (dateString) => {
         if (!dateString) return '-';

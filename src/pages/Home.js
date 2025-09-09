@@ -26,46 +26,39 @@ export default function Home() {
     const [accepting, setAccepting] = useState(false);
     const [taskDetails, setTaskDetails] = useState(null);
     // 👉 state สำหรับ Search + Filter + Sort
-const [searchTerm, setSearchTerm] = useState("");
-const [filterFaculty, setFilterFaculty] = useState("ทุกคณะ");
-const [filterCategory, setFilterCategory] = useState("ทุกประเภท");
-const [filterUrgency, setFilterUrgency] = useState("ทุกสถานะ");
-const [sortOption, setSortOption] = useState("ล่าสุด");
+    const [searchTerm, setSearchTerm] = useState("");
+    const [filterFaculty, setFilterFaculty] = useState("ทุกคณะ");
+    const [filterCategory, setFilterCategory] = useState("ทุกประเภท");
+    const [filterUrgency, setFilterUrgency] = useState("ทุกสถานะ");
+    const [sortOption, setSortOption] = useState("ล่าสุด");
 
 
     const fetchTasks = async () => {
+
         try {
             setLoading(true);
-
-            // ดึงข้อมูลผู้ใช้ปัจจุบัน
             const { data: { user } } = await supabase.auth.getUser();
             let currentUserId = null;
 
             if (user) {
-                // ดึง id จากตาราง users
                 const { data: userData } = await supabase
                     .from('users')
                     .select('id')
                     .eq('auth_id', user.id)
                     .single();
-
                 if (userData) {
                     currentUserId = userData.id;
                 }
             }
 
-            // สร้าง query เพื่อดึงภารกิจ
-            let query = supabase
+            // ✅ ดึงข้อมูลภารกิจพร้อมกับจำนวนผู้รับสมัครและสถานะ
+            let { data: tasksData, error } = await supabase
                 .from('tasks')
-                .select('*')
+                .select(`
+                    *,
+                    task_applications(count)
+                `)
                 .order('created_at', { ascending: false });
-
-            // ถ้ามีผู้ใช้ล็อกอินอยู่ ให้กรองภารกิจที่ผู้ใช้สร้างออก
-            if (currentUserId) {
-                query = query.neq('creator_id', currentUserId);
-            }
-
-            const { data, error } = await query;
 
             if (error) {
                 console.error('Error fetching tasks:', error);
@@ -73,53 +66,138 @@ const [sortOption, setSortOption] = useState("ล่าสุด");
                 return;
             }
 
-            setTasks(data || []);
-            setLoading(false);
+            const now = new Date();
+            const tasksToUpdate = [];
+
+            const fetchTasks = async () => {
+                try {
+                    setLoading(true);
+                    const { data: { user } } = await supabase.auth.getUser();
+                    let currentUserId = null;
+
+                    if (user) {
+                        const { data: userData } = await supabase
+                            .from('users')
+                            .select('id')
+                            .eq('auth_id', user.id)
+                            .single();
+                        if (userData) {
+                            currentUserId = userData.id;
+                        }
+                    }
+
+                    // ดึงข้อมูลภารกิจทั้งหมด
+                    let { data: tasksData, error } = await supabase
+                        .from('tasks')
+                        .select('*')
+                        .order('created_at', { ascending: false });
+
+                    if (error) {
+                        console.error('Error fetching tasks:', error);
+                        setLoading(false);
+                        return;
+                    }
+
+                    const now = new Date();
+                    const tasksToUpdate = [];
+
+                    // อัปเดตสถานะเป็น expired ถ้าเกินวันหมดอายุ
+                    for (const task of tasksData) {
+                        if (task.deadline && new Date(task.deadline) < now && task.expired_status !== 'expired') {
+                            tasksToUpdate.push(task.id); // จัดการกับภารกิจที่หมดอายุ
+                        }
+                    }
+
+                    // อัปเดตสถานะของภารกิจที่หมดอายุ
+                    if (tasksToUpdate.length > 0) {
+                        const { error: updateError } = await supabase
+                            .from('tasks')
+                            .update({ expired_status: 'expired' })
+                            .in('id', tasksToUpdate);
+
+                        if (updateError) {
+                            console.error('Error updating expired tasks:', updateError);
+                        }
+                    }
+
+                    // กรองภารกิจที่หมดอายุออกจากรายการที่จะแสดง
+                    let filteredAndMappedTasks = tasksData.filter(task => task.expired_status !== 'expired');
+
+                    setTasks(filteredAndMappedTasks || []);
+                    setLoading(false);
+                } catch (error) {
+                    console.error('Unexpected error fetching tasks:', error);
+                    setLoading(false);
+                }
+            };
+
+
+            // อัปเดตสถานะของภารกิจที่หมดอายุ
+        if (tasksToUpdate.length > 0) {
+            const { error: updateError } = await supabase
+                .from('tasks')
+                .update({ expired_status: 'expired' })
+                .in('id', tasksToUpdate);
+
+            if (updateError) {
+                console.error('Error updating expired tasks:', updateError);
+            }
+        }
+
+            // กรองภารกิจที่หมดอายุออกจากรายการที่จะแสดง
+        let filteredAndMappedTasks = tasksData.filter(task => task.expired_status !== 'expired');
+
+        setTasks(filteredAndMappedTasks || []);
+        setLoading(false);
         } catch (error) {
             console.error('Unexpected error fetching tasks:', error);
             setLoading(false);
         }
     };
-// 👉 ฟิลเตอร์และเรียงลำดับ tasks
-const filteredTasks = tasks
-  .filter(task => {
-    const term = searchTerm.toLowerCase();
 
-    const fieldsToSearch = [
-      task.title,
-      task.description,
-      task.faculty,
-      task.category,
-      task.urgency,
-      task.name,
-      task.username,
-      task.reward_points?.toString(),
-      task.deadline ? new Date(task.deadline).toLocaleDateString("th-TH") : null,
-      ...(Array.isArray(task.tags) ? task.tags : (task.tags ? task.tags.split(",") : []))
-    ];
+    // 👉 ฟิลเตอร์และเรียงลำดับ tasks
+    const filteredTasks = tasks
+        .filter(task => {
+            if (task.current_applicants >= task.max_applicants) {
+                return false;
+            }
+            const term = searchTerm.toLowerCase();
 
-    const matchSearch = term === "" || fieldsToSearch.some(f =>
-      f?.toString().toLowerCase().includes(term)
-    );
+            const fieldsToSearch = [
+                task.title,
+                task.description,
+                task.faculty,
+                task.category,
+                task.urgency,
+                task.name,
+                task.username,
+                task.reward_points?.toString(),
+                task.deadline ? new Date(task.deadline).toLocaleDateString("th-TH") : null,
+                ...(Array.isArray(task.tags) ? task.tags : (task.tags ? task.tags.split(",") : []))
+            ];
 
-    const matchFaculty = filterFaculty === "ทุกคณะ" || task.faculty === filterFaculty;
-    const matchCategory = filterCategory === "ทุกประเภท" || task.category === filterCategory;
-    const matchUrgency = filterUrgency === "ทุกสถานะ" || (task.urgency?.trim() === filterUrgency);
+            const matchSearch = term === "" || fieldsToSearch.some(f =>
+                f?.toString().toLowerCase().includes(term)
+            );
 
-    return matchSearch && matchFaculty && matchCategory && matchUrgency;
-  })
-  .sort((a, b) => {
-    if (sortOption === "ล่าสุด") {
-      return new Date(b.created_at) - new Date(a.created_at);
-    }
-    if (sortOption === "ใกล้ครบกำหนด") {
-      return new Date(a.deadline) - new Date(b.deadline);
-    }
-    if (sortOption === "แต้มสูงสุด") {
-      return (b.reward_points || 0) - (a.reward_points || 0);
-    }
-    return 0;
-  });
+            const matchFaculty = filterFaculty === "ทุกคณะ" || task.faculty === filterFaculty;
+            const matchCategory = filterCategory === "ทุกประเภท" || task.category === filterCategory;
+            const matchUrgency = filterUrgency === "ทุกสถานะ" || (task.urgency?.trim() === filterUrgency);
+
+            return matchSearch && matchFaculty && matchCategory && matchUrgency;
+        })
+        .sort((a, b) => {
+            if (sortOption === "ล่าสุด") {
+                return new Date(b.created_at) - new Date(a.created_at);
+            }
+            if (sortOption === "ใกล้ครบกำหนด") {
+                return new Date(a.deadline) - new Date(b.deadline);
+            }
+            if (sortOption === "แต้มสูงสุด") {
+                return (b.reward_points || 0) - (a.reward_points || 0);
+            }
+            return 0;
+        });
 
     const checkVerificationStatus = async () => {
         try {
@@ -156,7 +234,7 @@ const filteredTasks = tasks
     };
 
     useEffect(() => {
-        
+
         const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
             if (session) {
                 setIsUserAdmin(ADMIN_EMAILS.includes(session.user.email));
@@ -337,85 +415,85 @@ const filteredTasks = tasks
         navigate(`/task-accept/${taskId}`);
     };
 
-  const confirmAcceptTask = async () => {
-  setAccepting(true);
+    const confirmAcceptTask = async () => {
+        setAccepting(true);
 
-  try {
-    // ตรวจสอบว่าผู้ใช้รับภารกิจนี้แล้วหรือยัง
-    const { data: existingApplication } = await supabase
-      .from("task_applications")
-      .select("id")
-      .eq("task_id", selectedTaskId)
-      .eq("user_id", currentUserId)
-      .maybeSingle();
+        try {
+            // ตรวจสอบว่าผู้ใช้รับภารกิจนี้แล้วหรือยัง
+            const { data: existingApplication } = await supabase
+                .from("task_applications")
+                .select("id")
+                .eq("task_id", selectedTaskId)
+                .eq("user_id", currentUserId)
+                .maybeSingle();
 
-    if (existingApplication) {
-      alert("คุณได้รับภารกิจนี้ไปแล้ว");
-      setShowAcceptModal(false);
-      setAccepting(false);
-      return;
-    }
+            if (existingApplication) {
+                alert("คุณได้รับภารกิจนี้ไปแล้ว");
+                setShowAcceptModal(false);
+                setAccepting(false);
+                return;
+            }
 
-    // 1) บันทึกการรับภารกิจ
-    const { error } = await supabase.from("task_applications").insert({
-      task_id: selectedTaskId,
-      user_id: currentUserId,
-      status: "applied",
-      applied_at: new Date().toISOString(),
-    });
+            // 1) บันทึกการรับภารกิจ
+            const { error } = await supabase.from("task_applications").insert({
+                task_id: selectedTaskId,
+                user_id: currentUserId,
+                status: "applied",
+                applied_at: new Date().toISOString(),
+            });
 
-    if (error) {
-      console.error("Error applying for task:", error);
-      alert("เกิดข้อผิดพลาดในการรับภารกิจ: " + error.message);
-      setAccepting(false);
-      return;
-    }
+            if (error) {
+                console.error("Error applying for task:", error);
+                alert("เกิดข้อผิดพลาดในการรับภารกิจ: " + error.message);
+                setAccepting(false);
+                return;
+            }
 
-    // 2) หาข้อมูลเจ้าของโพสต์
-    const { data: taskData, error: taskError } = await supabase
-      .from("tasks")
-      .select("creator_id, title")
-      .eq("id", selectedTaskId)
-      .single();
+            // 2) หาข้อมูลเจ้าของโพสต์
+            const { data: taskData, error: taskError } = await supabase
+                .from("tasks")
+                .select("creator_id, title")
+                .eq("id", selectedTaskId)
+                .single();
 
-    if (taskError || !taskData) {
-      console.error("Error fetching task:", taskError);
-      alert("ไม่พบข้อมูลภารกิจ");
-      setAccepting(false);
-      return;
-    }
+            if (taskError || !taskData) {
+                console.error("Error fetching task:", taskError);
+                alert("ไม่พบข้อมูลภารกิจ");
+                setAccepting(false);
+                return;
+            }
 
-    const partnerId = taskData.creator_id;
+            const partnerId = taskData.creator_id;
 
-    // 3) สร้างข้อความแรกใน messages
-    const { error: insertMsgError } = await supabase.from("messages").insert({
-      task_id: selectedTaskId,
-      sender_id: currentUserId,
-      receiver_id: partnerId,
-      message: `ฉันได้กดรับภารกิจ "${taskData.title}" แล้ว 🎉`,
-      created_at: new Date().toISOString(),
-      is_read: false,
-    });
+            // 3) สร้างข้อความแรกใน messages
+            const { error: insertMsgError } = await supabase.from("messages").insert({
+                task_id: selectedTaskId,
+                sender_id: currentUserId,
+                receiver_id: partnerId,
+                message: `ฉันได้กดรับภารกิจ "${taskData.title}" แล้ว 🎉`,
+                created_at: new Date().toISOString(),
+                is_read: false,
+            });
 
-    if (insertMsgError) {
-      console.error("Error inserting message:", insertMsgError);
-      alert("เกิดข้อผิดพลาดในการสร้างแชท: " + insertMsgError.message);
-      setAccepting(false);
-      return;
-    }
+            if (insertMsgError) {
+                console.error("Error inserting message:", insertMsgError);
+                alert("เกิดข้อผิดพลาดในการสร้างแชท: " + insertMsgError.message);
+                setAccepting(false);
+                return;
+            }
 
-    // 4) เด้งไปห้องแชททันที
-    navigate(`/chats/${partnerId}`);
+            // 4) เด้งไปห้องแชททันที
+            navigate(`/chats/${partnerId}`);
 
-    alert("รับภารกิจเรียบร้อยแล้ว!");
-    setShowAcceptModal(false);
-  } catch (error) {
-    console.error("Unexpected error:", error);
-    alert("เกิดข้อผิดพลาดที่ไม่คาดคิด");
-  } finally {
-    setAccepting(false);
-  }
-};
+            alert("รับภารกิจเรียบร้อยแล้ว!");
+            setShowAcceptModal(false);
+        } catch (error) {
+            console.error("Unexpected error:", error);
+            alert("เกิดข้อผิดพลาดที่ไม่คาดคิด");
+        } finally {
+            setAccepting(false);
+        }
+    };
 
 
     return (
@@ -428,53 +506,53 @@ const filteredTasks = tasks
             <div style={styles.bg}>
                 <div style={styles.container}>
                     <h1 style={styles.title}>Welcome to HandsUp</h1>
-{/* 🔍 Search + Filters */}
-<div style={styles.filterBar}>
-  <input
-    type="text"
-    placeholder="ค้นหาภารกิจ"
-    value={searchTerm}
-    onChange={(e) => setSearchTerm(e.target.value)}
-    style={styles.searchInput}
-  />
+                    {/* 🔍 Search + Filters */}
+                    <div style={styles.filterBar}>
+                        <input
+                            type="text"
+                            placeholder="ค้นหาภารกิจ"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            style={styles.searchInput}
+                        />
 
-  <select value={filterFaculty} onChange={(e) => setFilterFaculty(e.target.value)} style={styles.dropdown}>
-    <option>ทุกคณะ</option>
-    <option>สำนักวิชาวิทยาศาสตร์</option>
-    <option>สำนักวิชาวิศวกรรมศาสตร์</option>
-    <option>สำนักวิชาเทคโนโลยีการเกษตร</option>
-    <option>สำนักวิชาศาสตร์และศิลป์ดิจิทัล</option>
-    <option>สำนักวิชาแพทยศาสตร์</option>
-    <option>สำนักวิชาพยาบาลศาสตร์</option>
-    <option>สำนักวิชาทันตแพทยศาสตร์</option>
-    <option>สำนักวิชาสาธารณสุขศาสตร์</option>
-    <option>สำนักวิชาเทคโนโลยีสังคม</option>
+                        <select value={filterFaculty} onChange={(e) => setFilterFaculty(e.target.value)} style={styles.dropdown}>
+                            <option>ทุกคณะ</option>
+                            <option>สำนักวิชาวิทยาศาสตร์</option>
+                            <option>สำนักวิชาวิศวกรรมศาสตร์</option>
+                            <option>สำนักวิชาเทคโนโลยีการเกษตร</option>
+                            <option>สำนักวิชาศาสตร์และศิลป์ดิจิทัล</option>
+                            <option>สำนักวิชาแพทยศาสตร์</option>
+                            <option>สำนักวิชาพยาบาลศาสตร์</option>
+                            <option>สำนักวิชาทันตแพทยศาสตร์</option>
+                            <option>สำนักวิชาสาธารณสุขศาสตร์</option>
+                            <option>สำนักวิชาเทคโนโลยีสังคม</option>
 
-  </select>
+                        </select>
 
-  <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} style={styles.dropdown}>
-    <option>ทุกประเภท</option>
-    <option>ทั่วไป</option>
-    <option>กิจกรรม</option>
-    <option>เอกสาร</option>
-    <option>ถ่ายภาพ</option>
-    <option>อื่นๆ</option>
+                        <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} style={styles.dropdown}>
+                            <option>ทุกประเภท</option>
+                            <option>ทั่วไป</option>
+                            <option>กิจกรรม</option>
+                            <option>เอกสาร</option>
+                            <option>ถ่ายภาพ</option>
+                            <option>อื่นๆ</option>
 
-  </select>
+                        </select>
 
-  <select value={filterUrgency} onChange={(e) => setFilterUrgency(e.target.value)} style={styles.dropdown}>
-    <option>ทุกสถานะ</option>
-    <option>ด่วน</option>
-    <option>ปานกลาง</option>
-    <option>ไม่ด่วน</option>
-  </select>
+                        <select value={filterUrgency} onChange={(e) => setFilterUrgency(e.target.value)} style={styles.dropdown}>
+                            <option>ทุกสถานะ</option>
+                            <option>ด่วน</option>
+                            <option>ปานกลาง</option>
+                            <option>ไม่ด่วน</option>
+                        </select>
 
-  <select value={sortOption} onChange={(e) => setSortOption(e.target.value)} style={styles.dropdown}>
-    <option>ล่าสุด</option>
-    <option>ใกล้ครบกำหนด</option>
-    <option>แต้มสูงสุด</option>
-  </select>
-</div>
+                        <select value={sortOption} onChange={(e) => setSortOption(e.target.value)} style={styles.dropdown}>
+                            <option>ล่าสุด</option>
+                            <option>ใกล้ครบกำหนด</option>
+                            <option>แต้มสูงสุด</option>
+                        </select>
+                    </div>
 
                     {loading ? (
                         <p style={{ color: '#64748b' }}>กำลังโหลดภารกิจ...</p>
@@ -497,8 +575,12 @@ const filteredTasks = tasks
                                                     onClick={() => handleOpenMenu(task.id)}
                                                 >
                                                     <span style={{ fontSize: 22, color: '#b91c1c' }}>⋯</span>
+
                                                 </button>
+
                                             )}
+
+                                            <span style={styles.metaDot} /> ผู้รับสมัคร <strong>{task.current_applicants || 0}/{task.max_applicants || 1}</strong>
 
                                             {!(isOwner || isUserAdmin) && (
                                                 <button
@@ -590,18 +672,22 @@ const filteredTasks = tasks
                                             <div style={styles.metaItem}>
                                                 <span style={styles.metaDot} /> สิ้นสุด <strong>{formatDate(task.deadline)}</strong>
                                             </div>
+
                                             <div style={styles.metaItem}>
                                                 <span style={styles.metaDot} /> แต้ม <strong>{task.reward_points || 0}</strong>
                                             </div>
+
+
+
                                         </div>
 
                                         <div style={styles.btnRow}>
-                                            <button 
-  style={styles.secondaryBtn} 
-  onClick={() => setTaskDetails(task)}
->
-  ดูรายละเอียด
-</button>
+                                            <button
+                                                style={styles.secondaryBtn}
+                                                onClick={() => setTaskDetails(task)}
+                                            >
+                                                ดูรายละเอียด
+                                            </button>
 
                                             <button
                                                 type="button"
@@ -617,12 +703,12 @@ const filteredTasks = tasks
                         </div>
                     )}
                 </div>
-{taskDetails && (
-  <TaskDetailsModal 
-    task={taskDetails} 
-    onClose={() => setTaskDetails(null)} 
-  />
-)}
+                {taskDetails && (
+                    <TaskDetailsModal
+                        task={taskDetails}
+                        onClose={() => setTaskDetails(null)}
+                    />
+                )}
 
                 {showReportModal && (
                     <div style={styles.popupOverlay}>
@@ -780,30 +866,30 @@ const filteredTasks = tasks
                         </div>
                     </div>
                 )}
-               {/* ✅ ปุ่มแชทลอย */}
-      <button 
-        onClick={() => navigate('/chats')} 
-        style={{
-          position: "fixed",
-          bottom: "20px",
-          right: "20px",
-          width: "55px",
-          height: "55px",
-          borderRadius: "50%",
-          backgroundColor: "#3b82f6",
-          color: "white",
-          fontSize: "22px",
-          border: "none",
-          boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
-          cursor: "pointer",
-          zIndex: 9999
-        }}
-      >
-        💬
-      </button>
-    </div>
-  </>
-);
+                {/* ✅ ปุ่มแชทลอย */}
+                <button
+                    onClick={() => navigate('/chats')}
+                    style={{
+                        position: "fixed",
+                        bottom: "20px",
+                        right: "20px",
+                        width: "55px",
+                        height: "55px",
+                        borderRadius: "50%",
+                        backgroundColor: "#3b82f6",
+                        color: "white",
+                        fontSize: "22px",
+                        border: "none",
+                        boxShadow: "0 4px 12px rgba(0,0,0,0.2)",
+                        cursor: "pointer",
+                        zIndex: 9999
+                    }}
+                >
+                    💬
+                </button>
+            </div>
+        </>
+    );
 }
 
 const styles = {
@@ -972,24 +1058,24 @@ const styles = {
         cursor: 'pointer', fontSize: '16px',
     },
     filterBar: {
-  display: "flex",
-  flexWrap: "wrap",
-  gap: "10px",
-  marginBottom: "20px"
-},
-searchInput: {
-  flex: 2,
-  padding: "10px 14px",
-  borderRadius: "10px",
-  border: "1px solid #cbd5e1",
-  fontSize: "14px"
-},
-dropdown: {
-  flex: 1,
-  padding: "10px 14px",
-  borderRadius: "10px",
-  border: "1px solid #cbd5e1",
-  fontSize: "14px"
-}
+        display: "flex",
+        flexWrap: "wrap",
+        gap: "10px",
+        marginBottom: "20px"
+    },
+    searchInput: {
+        flex: 2,
+        padding: "10px 14px",
+        borderRadius: "10px",
+        border: "1px solid #cbd5e1",
+        fontSize: "14px"
+    },
+    dropdown: {
+        flex: 1,
+        padding: "10px 14px",
+        borderRadius: "10px",
+        border: "1px solid #cbd5e1",
+        fontSize: "14px"
+    }
 
 };

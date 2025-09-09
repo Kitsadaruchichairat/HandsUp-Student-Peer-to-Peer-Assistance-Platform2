@@ -1,26 +1,27 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react'; 
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Navbar from '../components/Navbar'; // เพิ่มการนำเข้า Navbar
 import supabase from '../supabaseClient';  // ตั้งค่าการเชื่อมต่อกับ Supabase
-const IMAGE_BUCKET = 'images';   
+const IMAGE_BUCKET = 'images';
 const MAX_MB = 5;  // ขนาดไฟล์สูงสุด
 
 export default function EditPost() {
   const navigate = useNavigate();  // ประกาศ useNavigate ที่นี่
   const { id } = useParams();
   console.log("Post ID:", id); // ตรวจสอบค่าของ id
-  
+
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     category: '',
     faculty: '',
-    reward_points: '', 
+    reward_points: '',
     deadline: '',
     urgency: 'ไม่ด่วน',
     creator_id: '',
     posted_by: '',
-    image_urls: ''  // เพิ่ม field สำหรับรูปภาพ
+    image_urls: '', // เพิ่ม field สำหรับรูปภาพ
+    max_applicants: 1
   });
 
   const [file, setFile] = useState(null);       // File | null
@@ -61,7 +62,7 @@ export default function EditPost() {
   const [statusMessage, setStatusMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [showModal, setShowModal] = useState(false);
-  const [modalType, setModalType] = useState('success'); 
+  const [modalType, setModalType] = useState('success');
 
   // ใช้ useCallback เพื่อลดการสร้างฟังก์ชันใหม่ทุกครั้งที่ re-render
   const fetchPostData = useCallback(async () => {
@@ -71,7 +72,7 @@ export default function EditPost() {
         .select('*')
         .eq('id', id)  // ควรตรวจสอบว่า id ที่รับมาเป็นค่าที่ถูกต้อง
         .single();  // ใช้ single() เพื่อดึงโพสต์เดียว
-        
+
       console.log(data); // ตรวจสอบข้อมูลที่ได้รับจาก Supabase
       if (error || !data) {
         console.error('Error fetching post data:', error);
@@ -79,7 +80,7 @@ export default function EditPost() {
         return;
       }
 
-       // ตั้งค่า formData ให้ตรงกับข้อมูลที่ดึงมา
+      // ตั้งค่า formData ให้ตรงกับข้อมูลที่ดึงมา
       setFormData({
         title: data.title,
         description: data.description,
@@ -90,7 +91,8 @@ export default function EditPost() {
         urgency: data.urgency,
         creator_id: data.creator_id,
         posted_by: data.posted_by,
-        image_urls: data.image_urls || ''
+        image_urls: data.image_urls || '',
+        max_applicants: data.max_applicants || 1 // เพิ่มบรรทัดนี้
       });
     } catch (err) {
       console.error('Error in fetchPostData:', err);
@@ -102,23 +104,23 @@ export default function EditPost() {
     fetchPostData();
   }, [id, fetchPostData]);  // เพิ่ม fetchPostData ใน dependency array
 
-    const showModalMessage = (message, type = 'success') => {
+  const showModalMessage = (message, type = 'success') => {
     setStatusMessage(message);
     setModalType(type);
     setShowModal(true);
-      };
+  };
 
-const closeModal = () => { 
-    setShowModal(false); 
+  const closeModal = () => {
+    setShowModal(false);
     setStatusMessage('');
     if (modalType === 'success') {
       setTimeout(() => {
-        navigate('/home');  
-      }, 1000); 
+        navigate('/home');
+      }, 1000);
     }
   };
 
-    const handleChange = (e) => {
+  const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
   };
@@ -127,7 +129,7 @@ const closeModal = () => {
     setFormData(prev => ({ ...prev, urgency: value }));
   };
 
-const validateForm = () => {
+  const validateForm = () => {
     if (!formData.title.trim()) return showModalMessage('กรุณากรอกหัวข้อภารกิจ', 'error'), false;
     if (!formData.description.trim()) return showModalMessage('กรุณากรอกรายละเอียดภารกิจ', 'error'), false;
     if (!formData.category) return showModalMessage('กรุณาเลือกประเภทภารกิจ', 'error'), false;
@@ -139,14 +141,14 @@ const validateForm = () => {
       return showModalMessage('ไม่พบข้อมูลผู้ใช้ กรุณาเข้าสู่ระบบใหม่', 'error'), false;
 
     const selectedDate = new Date(formData.deadline);
-    const today = new Date(); today.setHours(0,0,0,0);
+    const today = new Date(); today.setHours(0, 0, 0, 0);
     if (selectedDate < today)
       return showModalMessage('วันที่สิ้นสุดต้องไม่เป็นวันในอดีต', 'error'), false;
 
     return true;
-      };
+  };
 
-   const handleSubmit = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateForm()) return;
 
@@ -155,26 +157,39 @@ const validateForm = () => {
     try {
       const imageUrl = await uploadImage(); // อัปโหลดรูปภาพ (ถ้ามี)
 
-     const taskData = {
+      // ตรวจสอบว่า imageUrl มีค่า หรือไม่ ถ้าไม่ก็ใช้ค่าเดิม
+      const updatedImageUrls = imageUrl ? [imageUrl] : formData.image_urls;
+
+      const taskData = {
         title: formData.title.trim(),
         description: formData.description.trim(),
         category: formData.category,
         faculty: formData.faculty,
         reward_points: parseInt(formData.reward_points, 10),
         deadline: formData.deadline,
-        urgency: formData.urgency,  // ส่งค่าความเร่งด่วนที่เลือก
-        creator_id: formData.creator_id, 
+        urgency: formData.urgency,
+        creator_id: formData.creator_id,
         posted_by: formData.posted_by,
-        image_urls: imageUrl ? [imageUrl] : [] 
+        image_urls: updatedImageUrls, // ใช้ค่า updatedImageUrls
+        max_applicants: parseInt(formData.max_applicants, 10),
       };
 
+      // เช็คว่า deadline ใหม่หมดอายุหรือไม่
+      const newDeadline = new Date(formData.deadline);
+      const currentDate = new Date();
 
-     const { data, error } = await supabase
-        .from('tasks') // ใช้คำสั่ง `update` สำหรับการแก้ไขโพสต์ที่มีอยู่
-        .update(taskData)  // ใช้ `update()` เพื่ออัปเดตข้อมูลโพสต์
-        .eq('id', id)  // ระบุ ID ของโพสต์ที่ต้องการอัปเดต
+      const expiredStatus = newDeadline < currentDate ? 'expired' : 'not_expired';
 
-    if (error) {
+      // อัพเดตสถานะ expired_status ตามวันหมดอายุใหม่
+      const { data, error } = await supabase
+        .from('tasks')
+        .update({
+          ...taskData,
+          expired_status: expiredStatus,
+        })
+        .eq('id', id);
+
+      if (error) {
         console.error('Supabase error:', error);
         const errorMessage = error.message || error.details || error.hint || `รหัสข้อผิดพลาด: ${error.code}`;
         showModalMessage(`เกิดข้อผิดพลาด: ${errorMessage}`, 'error');
@@ -182,18 +197,22 @@ const validateForm = () => {
         return;
       }
 
-    showModalMessage('แก้ไขภารกิจสำเร็จแล้ว!', 'success');
+      // รีเฟรชข้อมูลภารกิจหลังจากอัพเดต
+      await fetchPostData();
 
-  } catch (err) {
-    console.error('Unexpected error:', err);
-    showModalMessage('เกิดข้อผิดพลาดที่ไม่คาดคิด กรุณาลองใหม่อีกครั้ง', 'error');
-  }
-  setLoading(false);
-};
+      showModalMessage('แก้ไขภารกิจสำเร็จแล้ว!', 'success');
+    } catch (err) {
+      console.error('Unexpected error:', err);
+      showModalMessage('เกิดข้อผิดพลาดที่ไม่คาดคิด กรุณาลองใหม่อีกครั้ง', 'error');
+    }
+    setLoading(false);
+  };
 
-const handleCancel = () => {
-  navigate('/my-tasks', { state: { fromEdit: true } });
-};
+
+
+  const handleCancel = () => {
+    navigate('/my-tasks', { state: { fromEdit: true } });
+  };
 
 
   return (
@@ -209,15 +228,17 @@ const handleCancel = () => {
               <div style={styles.inputGroup}>
                 <label style={styles.label}>หัวข้อภารกิจ *</label>
                 <input
-                style={styles.input}
-                name="title"
-                placeholder="เช่น ช่วยถ่ายภาพงานกิจกรรม"
-                value={formData.title}  // ผูกค่ากับ formData.title
-                onChange={handleChange}
-                required
-                 disabled={loading}
+                  style={styles.input}
+                  name="title"
+                  placeholder="เช่น ช่วยถ่ายภาพงานกิจกรรม"
+                  value={formData.title}  // ผูกค่ากับ formData.title
+                  onChange={handleChange}
+                  required
+                  disabled={loading}
                 />
-                </div>
+              </div>
+
+
 
               <div style={styles.inputGroup}>
                 <label style={styles.label}>รายละเอียดภารกิจ *</label>
@@ -288,7 +309,7 @@ const handleCancel = () => {
                   </div>
                 )}
               </div>
-               {/* ประเภทภารกิจ และคณะ */}
+              {/* ประเภทภารกิจ และคณะ */}
               <div style={styles.row}>
                 <div style={styles.inputGroup}>
                   <label style={styles.label}>ประเภทภารกิจ *</label>
@@ -332,7 +353,7 @@ const handleCancel = () => {
                 </div>
               </div>
 
- {/* แต้มให้ และ วันที่สิ้นสุด */}
+              {/* แต้มให้ และ วันที่สิ้นสุด */}
               <div style={styles.row}>
                 <div style={styles.inputGroup}>
                   <label style={styles.label}>แต้มให้ *</label>
@@ -363,29 +384,45 @@ const handleCancel = () => {
                   />
                 </div>
               </div>
-<div style={styles.inputGroup}>
-  <label style={styles.label}>ระดับความเร่งด่วน</label>
-  <div style={styles.urgencyContainer}>
-    {[{ value: 'ไม่ด่วน', color: '#10b981' }, { value: 'ปานกลาง', color: '#f59e0b' }, { value: 'ด่วน', color: '#ef4444' }]
-      .map(({ value, color }) => (
-        <button
-          type="button"
-          key={value}
-          onClick={() => handleUrgencyChange(value)}  // อัปเดตค่า urgency
-          disabled={loading}
-          style={{
-            ...styles.urgencyButton,
-            backgroundColor: formData.urgency === value ? color : '#f3f4f6',
-            color: formData.urgency === value ? '#fff' : '#6b7280',
-            transform: formData.urgency === value ? 'translateY(-2px)' : 'none',
-            boxShadow: formData.urgency === value ? '0 4px 12px rgba(0,0,0,0.15)' : '0 2px 4px rgba(0,0,0,0.1)'
-          }}
-        >
-          {value}
-        </button>
-      ))}
-  </div>
-</div>
+
+              <div style={styles.inputGroup}>
+                <label style={styles.label}>จำนวนคนทำงานที่ต้องการ *</label>
+                <input
+                  style={styles.input}
+                  name="max_applicants"
+                  type="number"
+                  min="1"
+                  placeholder="1"
+                  value={formData.max_applicants}
+                  onChange={handleChange}
+                  required
+                  disabled={loading}
+                />
+              </div>
+
+              <div style={styles.inputGroup}>
+                <label style={styles.label}>ระดับความเร่งด่วน</label>
+                <div style={styles.urgencyContainer}>
+                  {[{ value: 'ไม่ด่วน', color: '#10b981' }, { value: 'ปานกลาง', color: '#f59e0b' }, { value: 'ด่วน', color: '#ef4444' }]
+                    .map(({ value, color }) => (
+                      <button
+                        type="button"
+                        key={value}
+                        onClick={() => handleUrgencyChange(value)}  // อัปเดตค่า urgency
+                        disabled={loading}
+                        style={{
+                          ...styles.urgencyButton,
+                          backgroundColor: formData.urgency === value ? color : '#f3f4f6',
+                          color: formData.urgency === value ? '#fff' : '#6b7280',
+                          transform: formData.urgency === value ? 'translateY(-2px)' : 'none',
+                          boxShadow: formData.urgency === value ? '0 4px 12px rgba(0,0,0,0.15)' : '0 2px 4px rgba(0,0,0,0.1)'
+                        }}
+                      >
+                        {value}
+                      </button>
+                    ))}
+                </div>
+              </div>
 
               <div style={styles.buttonGroup}>
                 <button type="button" style={styles.cancelButton} onClick={handleCancel} disabled={loading}>
@@ -423,7 +460,7 @@ const handleCancel = () => {
 }
 
 const styles = {
-  
+
   page: {
     backgroundColor: '#f8fafc',
     minHeight: '100vh',

@@ -27,7 +27,7 @@ export default function Navbar({ onLogout }) {
 
       if (userData) {
         setCurrentUserId(userData.id);
-        
+
         const { count, error: countError } = await supabase
           .from('notifications')
           .select('*', { count: 'exact', head: true })
@@ -46,7 +46,7 @@ export default function Navbar({ onLogout }) {
   // ฟังก์ชันใหม่: ดึงการแจ้งเตือนสำหรับ dropdown
   const fetchNotifications = async () => {
     if (!currentUserId || loadingNotifications) return;
-    
+
     setLoadingNotifications(true);
     try {
       const { data, error } = await supabase
@@ -75,9 +75,9 @@ export default function Navbar({ onLogout }) {
         .eq('id', notificationId);
 
       if (!error) {
-        setNotifications(prev => 
-          prev.map(notif => 
-            notif.id === notificationId 
+        setNotifications(prev =>
+          prev.map(notif =>
+            notif.id === notificationId
               ? { ...notif, is_read: true }
               : notif
           )
@@ -101,7 +101,7 @@ export default function Navbar({ onLogout }) {
         .eq('is_read', false);
 
       if (!error) {
-        setNotifications(prev => 
+        setNotifications(prev =>
           prev.map(notif => ({ ...notif, is_read: true }))
         );
         setNotificationCount(0);
@@ -118,6 +118,9 @@ export default function Navbar({ onLogout }) {
     }
 
     setShowDropdown(false);
+    if (notification.type === 'expiration') {
+      navigate(`/task-accept/${notification.task_id}`);
+    }
 
     if (notification.type === 'task_application' && notification.data) {
       try {
@@ -167,7 +170,7 @@ export default function Navbar({ onLogout }) {
     if (minutes < 60) return `${minutes}น`;
     if (hours < 24) return `${hours}ช`;
     if (days < 7) return `${days}ว`;
-    
+
     return date.toLocaleDateString('th-TH');
   };
 
@@ -192,12 +195,12 @@ export default function Navbar({ onLogout }) {
     if (currentUserId) {
       const subscription = supabase
         .channel('notifications')
-        .on('postgres_changes', 
-          { 
-            event: 'INSERT', 
+        .on('postgres_changes',
+          {
+            event: 'INSERT',
             table: 'notifications',
             filter: `user_id=eq.${currentUserId}`
-          }, 
+          },
           (payload) => {
             console.log('🔔 New notification received:', payload);
             setNotificationCount(prev => prev + 1);
@@ -236,7 +239,7 @@ export default function Navbar({ onLogout }) {
   return (
     <div style={styles.navbar}>
       <img src={logo} alt="logo" style={styles.logo} />
-      
+
       <div style={styles.menu}>
         <Link to="/home" style={styles.menuItem}>กระดานภารกิจ</Link>
         <Link to="/post-task" style={styles.menuItem}>โพสต์ภารกิจ</Link>
@@ -244,14 +247,14 @@ export default function Navbar({ onLogout }) {
         <Link to="/rewards" style={styles.menuItem}>แต้ม & รางวัล</Link>
         <Link to="/profile" style={styles.menuItem}>โปรไฟล์</Link>
       </div>
-      
+
       <div style={styles.right}>
         <input type="text" placeholder="ค้นหา..." style={styles.search} />
-        
+
         {/* ส่วนที่แก้ใหม่: กระดิ่งพร้อม Dropdown */}
         <div style={styles.notificationWrapper} ref={dropdownRef}>
-          <button 
-            style={styles.bell} 
+          <button
+            style={styles.bell}
             onClick={handleBellClick}
             title="การแจ้งเตือน"
           >
@@ -269,7 +272,7 @@ export default function Navbar({ onLogout }) {
               <div style={styles.dropdownHeader}>
                 <h3 style={styles.dropdownTitle}>การแจ้งเตือน</h3>
                 {notificationCount > 0 && (
-                  <button 
+                  <button
                     style={styles.markAllBtn}
                     onClick={markAllAsRead}
                   >
@@ -294,7 +297,7 @@ export default function Navbar({ onLogout }) {
                   </div>
                 ) : (
                   notifications.map((notification) => (
-                    <div 
+                    <div
                       key={notification.id}
                       style={{
                         ...styles.notificationItem,
@@ -326,7 +329,7 @@ export default function Navbar({ onLogout }) {
 
               {notifications.length > 0 && (
                 <div style={styles.dropdownFooter}>
-                  <button 
+                  <button
                     style={styles.viewAllBtn}
                     onClick={() => {
                       setShowDropdown(false);
@@ -340,7 +343,7 @@ export default function Navbar({ onLogout }) {
             </div>
           )}
         </div>
-        
+
         <button style={styles.logout} onClick={onLogout}>ออกจากระบบ</button>
       </div>
     </div>
