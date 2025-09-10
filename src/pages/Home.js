@@ -31,12 +31,15 @@ export default function Home() {
     const [filterCategory, setFilterCategory] = useState("ทุกประเภท");
     const [filterUrgency, setFilterUrgency] = useState("ทุกสถานะ");
     const [sortOption, setSortOption] = useState("ล่าสุด");
+    const [sortBy, setSortBy] = useState("created_at");
+
+
 
 
     const fetchTasks = async () => {
-
         try {
             setLoading(true);
+
             const { data: { user } } = await supabase.auth.getUser();
             let currentUserId = null;
 
@@ -46,114 +49,72 @@ export default function Home() {
                     .select('id')
                     .eq('auth_id', user.id)
                     .single();
-                if (userData) {
-                    currentUserId = userData.id;
-                }
+                if (userData) currentUserId = userData.id;
             }
 
-            // ✅ ดึงข้อมูลภารกิจพร้อมกับจำนวนผู้รับสมัครและสถานะ
+            // ดึง tasks พร้อม task_applications
             let { data: tasksData, error } = await supabase
                 .from('tasks')
-                .select(`
-                    *,
-                    task_applications(count)
-                `)
-                .order('created_at', { ascending: false });
+                .select('*, task_applications(*)')
+                .order(sortBy, { ascending: false });
 
-            if (error) {
-                console.error('Error fetching tasks:', error);
-                setLoading(false);
-                return;
-            }
-
+            if (error) { console.error(error); return; }
             const now = new Date();
             const tasksToUpdate = [];
 
-            const fetchTasks = async () => {
-                try {
-                    setLoading(true);
-                    const { data: { user } } = await supabase.auth.getUser();
-                    let currentUserId = null;
-
-                    if (user) {
-                        const { data: userData } = await supabase
-                            .from('users')
-                            .select('id')
-                            .eq('auth_id', user.id)
-                            .single();
-                        if (userData) {
-                            currentUserId = userData.id;
-                        }
-                    }
-
-                    // ดึงข้อมูลภารกิจทั้งหมด
-                    let { data: tasksData, error } = await supabase
-                        .from('tasks')
-                        .select('*')
-                        .order('created_at', { ascending: false });
-
-                    if (error) {
-                        console.error('Error fetching tasks:', error);
-                        setLoading(false);
-                        return;
-                    }
-
-                    const now = new Date();
-                    const tasksToUpdate = [];
-
-                    // อัปเดตสถานะเป็น expired ถ้าเกินวันหมดอายุ
-                    for (const task of tasksData) {
-                        if (task.deadline && new Date(task.deadline) < now && task.expired_status !== 'expired') {
-                            tasksToUpdate.push(task.id); // จัดการกับภารกิจที่หมดอายุ
-                        }
-                    }
-
-                    // อัปเดตสถานะของภารกิจที่หมดอายุ
-                    if (tasksToUpdate.length > 0) {
-                        const { error: updateError } = await supabase
-                            .from('tasks')
-                            .update({ expired_status: 'expired' })
-                            .in('id', tasksToUpdate);
-
-                        if (updateError) {
-                            console.error('Error updating expired tasks:', updateError);
-                        }
-                    }
-
-                    // กรองภารกิจที่หมดอายุออกจากรายการที่จะแสดง
-                    let filteredAndMappedTasks = tasksData.filter(task => task.expired_status !== 'expired');
-
-                    setTasks(filteredAndMappedTasks || []);
-                    setLoading(false);
-                } catch (error) {
-                    console.error('Unexpected error fetching tasks:', error);
-                    setLoading(false);
+            // อัปเดต expired
+            tasksData.forEach(task => {
+                if (task.deadline && new Date(task.deadline) < now && task.expired_status !== 'expired') {
+                    tasksToUpdate.push(task.id);
                 }
-            };
+            });
 
+            if (tasksToUpdate.length > 0) {
+                const { error: updateError } = await supabase
+                    .from('tasks')
+                    .update({ expired_status: 'expired' })
+                    .in('id', tasksToUpdate);
+                if (updateError) console.error('Error updating expired tasks:', updateError);
 
-            // อัปเดตสถานะของภารกิจที่หมดอายุ
-        if (tasksToUpdate.length > 0) {
-            const { error: updateError } = await supabase
-                .from('tasks')
-                .update({ expired_status: 'expired' })
-                .in('id', tasksToUpdate);
-
-            if (updateError) {
-                console.error('Error updating expired tasks:', updateError);
+                // อัปเดต memory ด้วย
+                tasksData = tasksData.map(task => ({
+                    ...task,
+                    expired_status: task.deadline && new Date(task.deadline) < now ? 'expired' : task.expired_status
+                }));
             }
-        }
 
-            // กรองภารกิจที่หมดอายุออกจากรายการที่จะแสดง
-        let filteredAndMappedTasks = tasksData.filter(task => task.expired_status !== 'expired');
+            // ✅ กรองเฉพาะ task ที่ไม่ expired และนับ current_applicants จริง
+            // กรองเฉพาะ task ที่ไม่ expired และนับ current_applicants
+            const mappedTasks = tasksData
+    .map(task => {
+        const current_applicants = (task.task_applications || [])
+            .filter(app => app.status?.trim() === 'applied').length;
 
-        setTasks(filteredAndMappedTasks || []);
-        setLoading(false);
+        return {
+            ...task,
+            current_applicants,
+            urgency: (task.urgency || 'ไม่ด่วน').trim(),
+            expired_status: task.expired_status || 'not_expired',
+        };
+    })
+    // กรองเฉพาะ task ที่ไม่หมดอายุ
+    .filter(task => task.expired_status !== 'expired')
+    // กรอง task ของเจ้าของโพสต์ออก
+    .filter(task => task.creator_id !== currentUserId);
+
+
+            setTasks(mappedTasks);
+
+
+
         } catch (error) {
             console.error('Unexpected error fetching tasks:', error);
+        } finally {
             setLoading(false);
         }
     };
+
+
 
     // 👉 ฟิลเตอร์และเรียงลำดับ tasks
     const filteredTasks = tasks
@@ -182,7 +143,8 @@ export default function Home() {
 
             const matchFaculty = filterFaculty === "ทุกคณะ" || task.faculty === filterFaculty;
             const matchCategory = filterCategory === "ทุกประเภท" || task.category === filterCategory;
-            const matchUrgency = filterUrgency === "ทุกสถานะ" || (task.urgency?.trim() === filterUrgency);
+            const matchUrgency = filterUrgency === "ทุกสถานะ" || (task.urgency?.trim() === filterUrgency.trim());
+
 
             return matchSearch && matchFaculty && matchCategory && matchUrgency;
         })
@@ -580,7 +542,8 @@ export default function Home() {
 
                                             )}
 
-                                            <span style={styles.metaDot} /> ผู้รับสมัคร <strong>{task.current_applicants || 0}/{task.max_applicants || 1}</strong>
+                                            <span style={styles.metaDot} /> ผู้รับสมัคร <strong>{Number(task.current_applicants) || 0}/{Number(task.max_applicants) || 1}</strong>
+
 
                                             {!(isOwner || isUserAdmin) && (
                                                 <button
@@ -621,12 +584,20 @@ export default function Home() {
                                         </div>
 
                                         <div style={styles.statusRow}>
-                                            <span style={{ ...styles.badge, background: '#E7F1FF', color: '#1D4ED8' }}>เปิดรับสมัคร</span>
+                                            <span style={{ ...styles.badge, background: '#E7F1FF', color: '#1D4ED8' }}>
+                                                {task.expired_status === 'expired'
+                                                    ? 'หมดอายุ'
+                                                    : task.current_applicants >= task.max_applicants
+                                                        ? 'เต็มแล้ว'
+                                                        : 'เปิดรับสมัคร'}
+                                            </span>
                                             <span
                                                 style={{
                                                     ...styles.badge,
-                                                    background: urgency === 'ด่วน' ? '#FEE2E2' : urgency === 'ปานกลาง' ? '#FEF3C7' : '#DCFCE7',
-                                                    color: urgency === 'ด่วน' ? '#B91C1C' : urgency === 'ปานกลาง' ? '#92400E' : '#166534'
+                                                    background: task.urgency === 'ด่วน' ? '#FEE2E2' :
+                                                        task.urgency === 'ปานกลาง' ? '#FEF3C7' : '#DCFCE7',
+                                                    color: task.urgency === 'ด่วน' ? '#B91C1C' :
+                                                        task.urgency === 'ปานกลาง' ? '#92400E' : '#166534'
                                                 }}
                                             >
                                                 {urgency}

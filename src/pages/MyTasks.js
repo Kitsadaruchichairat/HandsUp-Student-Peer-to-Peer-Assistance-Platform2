@@ -3,8 +3,11 @@ import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
 import { useNavigate, useLocation } from 'react-router-dom';
 import TaskDetailsModal from "../components/TaskDetailsModal";
+import { createExpiredTaskNotification } from './expiredTaskNotifications'; // ✅ แก้ไขพาธจาก ../ เป็น ./
 
 export default function MyTasks() {
+    const [cancelStatus, setCancelStatus] = useState(null); // เพิ่ม state สำหรับการจัดการสถานะการยกเลิก
+
     const navigate = useNavigate();
     const location = useLocation(); // เพิ่มบรรทัดนี้
     const [currentUserId, setCurrentUserId] = useState(null);
@@ -29,40 +32,40 @@ export default function MyTasks() {
 
     // ✅ เพิ่มฟังก์ชันสำหรับสร้างการแจ้งเตือนภารกิจหมดอายุ
     const createExpirationNotification = async (taskId, taskTitle, creatorId) => {
-    try {
-        const { data, error } = await supabase
-            .from('notifications')
-            .insert([{
-                user_id: creatorId,
-                message: `ภารกิจ "${taskTitle}" หมดอายุแล้ว`,
-                task_id: taskId,
-                is_read: false,
-                type: 'expiration'
-            }]);
-        if (error) {
-            console.error('Error creating expiration notification:', error);
-        } else {
-            console.log('Expiration notification created successfully.');
+        try {
+            const { data, error } = await supabase
+                .from('notifications')
+                .insert([{
+                    user_id: creatorId,
+                    message: `ภารกิจ "${taskTitle}" หมดอายุแล้ว`,
+                    task_id: taskId,
+                    is_read: false,
+                    type: 'expiration'
+                }]);
+            if (error) {
+                console.error('Error creating expiration notification:', error);
+            } else {
+                console.log('Expiration notification created successfully.');
+            }
+        } catch (error) {
+            console.error('Unexpected error in createExpirationNotification:', error);
         }
-    } catch (error) {
-        console.error('Unexpected error in createExpirationNotification:', error);
-    }
-};
+    };
 
 
-// ✅ แก้ไขฟังก์ชัน handleRenewTask
-const handleRenewTask = (taskId) => {
-    // นำทางไปยังหน้าแก้ไขภารกิจ พร้อมส่ง taskId ไปด้วย
-    navigate(`/editpost/${taskId}`, { state: { fromMyTasks: true } });
-};
+    // ✅ แก้ไขฟังก์ชัน handleRenewTask
+    const handleRenewTask = (taskId) => {
+        // นำทางไปยังหน้าแก้ไขภารกิจ พร้อมส่ง taskId ไปด้วย
+        navigate(`/editpost/${taskId}`, { state: { fromMyTasks: true } });
+    };
 
-// ✅ แก้ไขฟังก์ชัน handleDeleteTask
-const handleDeleteTask = (taskId, taskTitle) => {
-    // ตั้งค่า state เพื่อแสดง modal ยืนยันการลบ
-    setSelectedPostId(taskId);
-    setSelectedPostTitle(taskTitle);
-    setShowDeleteModal(true);
-};
+    // ✅ แก้ไขฟังก์ชัน handleDeleteTask
+    const handleDeleteTask = (taskId, taskTitle) => {
+        // ตั้งค่า state เพื่อแสดง modal ยืนยันการลบ
+        setSelectedPostId(taskId);
+        setSelectedPostTitle(taskTitle);
+        setShowDeleteModal(true);
+    };
 
 
     // ดึงข้อมูลผู้ใช้ปัจจุบัน
@@ -124,6 +127,7 @@ const handleDeleteTask = (taskId, taskTitle) => {
             console.error('💥 Unexpected error in createCancellationNotification:', e);
         }
     };
+
     // ดึงภารกิจที่รับมาแล้ว
     // ดึงภารกิจที่รับมาแล้ว
     const fetchAcceptedTasks = async () => {
@@ -171,58 +175,20 @@ const handleDeleteTask = (taskId, taskTitle) => {
         try {
             const { data, error } = await supabase
                 .from('tasks')
-                .select(`*, task_applications(status)`)
+                .select(`id, title, current_applicants, max_applicants, task_applications(status), image_urls, urgency, category, faculty, description`)
                 .eq('creator_id', currentUserId)
                 .order('created_at', { ascending: false });
 
-            if (error) {
-                console.error('Error fetching created tasks:', error);
-                return;
+            if (!error) {
+                console.log('👀 createdTasks from DB:', data); // เช็คว่าของจริงเป็น 0 แล้วหรือยัง
+                setCreatedTasks(data || []);
             }
 
-            const now = new Date();
-            const tasksToUpdate = [];
-            const notificationsToSend = [];
-            const expiredTasks = [];
-
-            // ตรวจสอบและอัปเดตสถานะของภารกิจที่หมดอายุ
-            for (const task of data) {
-                if (task.deadline && new Date(task.deadline) < now && task.expired_status !== 'expired') {
-                    tasksToUpdate.push(task.id);  // จัดการกับภารกิจที่หมดอายุ
-                    notificationsToSend.push({
-                        id: task.id,
-                        title: task.title,
-                        creatorId: task.creator_id
-                    });
-                    expiredTasks.push(task);
-                }
-            }
-
-            // อัปเดตสถานะของภารกิจที่หมดอายุ
-            if (tasksToUpdate.length > 0) {
-                const { error: updateError } = await supabase
-                    .from('tasks')
-                    .update({ expired_status: 'expired' })
-                    .in('id', tasksToUpdate);
-
-                if (updateError) {
-                    console.error('Error updating task status to expired:', updateError);
-                } else {
-                    // ส่งการแจ้งเตือนให้เจ้าของภารกิจ
-                    notificationsToSend.forEach(n => {
-                        createExpirationNotification(n.id, n.title, n.creatorId);
-                    });
-                    if (expiredTasks.length > 0) {
-                        const firstExpiredTask = expiredTasks[0];
-                        showExpirationNotificationModal(firstExpiredTask.id, firstExpiredTask.title);
-                    }
-                }
-            }
-
-            // กรองภารกิจที่หมดอายุออกจากรายการที่จะแสดง
+            // ✅ นับจำนวนผู้สมัครจริง
             const mappedData = data.map(task => ({
                 ...task,
-                current_applicants: task.task_applications.filter(app => app.status === 'pending').length,
+                current_applicants: task.current_applicants, // เอาตรง ๆ จากตาราง tasks
+                max_applicants: task.max_applicants
             }));
 
             setCreatedTasks(mappedData || []);
@@ -233,6 +199,32 @@ const handleDeleteTask = (taskId, taskTitle) => {
         }
     };
 
+
+    const [checkedExpiredTasks, setCheckedExpiredTasks] = useState(new Set());
+
+    // ✅ useEffect ใหม่เพื่อตรวจสอบภารกิจที่หมดอายุและแจ้งเตือน
+    useEffect(() => {
+        if (acceptedTasks.length > 0 || createdTasks.length > 0) {
+            const now = new Date();
+            const allTasks = [...acceptedTasks.map(app => app.tasks), ...createdTasks];
+
+            allTasks.forEach(task => {
+                // ตรวจสอบว่าภารกิจมี deadline และเลยกำหนดแล้ว
+                if (task && task.deadline && new Date(task.deadline) < now && task.status !== 'expired') {
+                    // ตรวจสอบว่ายังไม่เคยถูกตรวจสอบเพื่อแจ้งเตือนแล้ว
+                    if (!checkedExpiredTasks.has(task.id)) {
+                        console.log(`Task "${task.title}" is expired! Notifying users...`);
+
+                        // เรียกใช้ฟังก์ชันแจ้งเตือน
+                        createExpiredTaskNotification({ taskId: task.id });
+
+                        // เพิ่ม ID ภารกิจลงใน Set เพื่อป้องกันการแจ้งเตือนซ้ำ
+                        setCheckedExpiredTasks(prev => new Set(prev).add(task.id));
+                    }
+                }
+            });
+        }
+    }, [acceptedTasks, createdTasks]);
 
     useEffect(() => {
         fetchCurrentUser();
@@ -257,67 +249,85 @@ const handleDeleteTask = (taskId, taskTitle) => {
         setShowCancelModal(true);
     };
 
+    const checkAndNotifyExpiredTasks = async (tasks) => {
+        const now = new Date();
+        for (const task of tasks) {
+            if (task.status !== 'completed' && new Date(task.deadline) < now) {
+                // ✅ เพิ่มบรรทัดนี้เพื่อตรวจสอบค่าของ task ก่อนเรียก RPC
+                console.log("Task ID:", task.id, "Creator ID:", task.creator_id, "Task Status:", task.status);
 
-    const confirmCancelApplication = async () => {
-        try {
-            // ✅ ขั้นตอนที่ 1: ดึงข้อมูลภารกิจที่ต้องการยกเลิก
-            const { data: taskToCancel, error: fetchError } = await supabase
-                .from('task_applications')
-                .select(`
-                    tasks (
-                        id,
-                        title,
-                        creator_id
-                    )
-                `)
-                .eq('task_id', selectedTaskId)
-                .eq('user_id', currentUserId)
-                .single();
-
-            if (fetchError || !taskToCancel) {
-                console.error('Error fetching task details for cancellation:', fetchError);
-                alert('ไม่พบภารกิจที่ต้องการยกเลิก');
-                return;
+                if (task.id && task.creator_id) {
+                    console.log(`⏰ Task "${task.title}" (ID: ${task.id}) has expired. Notifying creator.`);
+                    await createExpiredTaskNotification({ taskId: task.id, creatorId: task.creator_id });
+                } else {
+                    console.error("❌ Cannot notify for expired task. Missing ID or creator_id:", task);
+                }
             }
-
-            // ✅ ขั้นตอนที่ 2: อัปเดตสถานะการสมัครเป็น 'cancelled'
-            const { error: updateAppError } = await supabase
-                .from('task_applications')
-                .update({ status: 'cancelled' })
-                .eq('task_id', selectedTaskId)
-                .eq('user_id', currentUserId);
-
-            // ✅ ขั้นตอนที่ 3: อัปเดตสถานะภารกิจหลักในตาราง tasks ให้กลับเป็น 'open'
-            const { error: updateTaskError } = await supabase
-                .from('tasks')
-                .update({ status: 'open' })
-                .eq('id', selectedTaskId);
-
-            if (updateAppError || updateTaskError) {
-                console.error("Error canceling task:", updateAppError || updateTaskError);
-                alert('เกิดข้อผิดพลาดในการยกเลิกภารกิจ');
-                return;
-            }
-
-            // ✅ ขั้นตอนที่ 4: เรียกใช้ฟังก์ชันแจ้งเตือน
-            await createCancellationNotification({
-                taskId: taskToCancel.tasks.id,
-                creatorUserId: taskToCancel.tasks.creator_id,
-                cancellerUserId: currentUserId,
-                cancellerName: currentUserName, // ⚠️ ตรวจสอบว่าคุณมี state currentUserName
-                taskTitle: taskToCancel.tasks.title,
-            });
-
-            alert('ยกเลิกการรับภารกิจเรียบร้อยแล้ว');
-            // เรียกฟังก์ชันดึงข้อมูลล่าสุดจาก Supabase
-            await fetchAcceptedTasks();
-            setShowCancelModal(false);
-
-        } catch (error) {
-            console.error('Unexpected error:', error);
-            alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
         }
     };
+
+    // ✅ แก้ไขฟังก์ชัน confirmCancelApplication
+    const confirmCancelApplication = async () => {
+    try {
+        setCancelStatus('กำลังยกเลิก...');
+
+        // 1. อัปเดตสถานะการสมัครในตาราง task_applications
+        const { error: appError } = await supabase
+            .from('task_applications')
+            .update({ status: 'cancelled' })
+            .eq('task_id', selectedTaskId)
+            .eq('user_id', currentUserId)
+            .eq('status', 'applied');
+
+        if (appError) {
+            console.error('Error cancelling application:', appError);
+            setCancelStatus('การยกเลิกไม่สำเร็จ');
+            return;
+        }
+
+        // 2. นับจำนวนผู้สมัครใหม่และอัปเดตในตาราง tasks
+        const { count, error: countError } = await supabase
+            .from('task_applications')
+            .select('*', { count: 'exact' })
+            .eq('task_id', selectedTaskId)
+            .eq('status', 'applied');
+
+        if (countError) {
+            console.error('Error counting applicants:', countError);
+            setCancelStatus('การนับผู้สมัครไม่สำเร็จ');
+            return;
+        }
+
+        const { error: taskError } = await supabase
+            .from('tasks')
+            .update({ current_applicants: count })
+            .eq('id', selectedTaskId);
+
+        if (taskError) {
+            console.error('Error updating tasks applicants count:', taskError);
+            setCancelStatus('การอัปเดตจำนวนผู้สมัครไม่สำเร็จ');
+            return;
+        }
+
+        // 3. แสดงผลสำเร็จและดึงข้อมูลใหม่มาอัปเดตหน้าจอ
+        setCancelStatus('ยกเลิกภารกิจสำเร็จ!');
+        setShowCancelModal(false);
+        fetchMyTasks();
+    } catch (error) {
+        console.error('Unexpected error during cancellation:', error);
+        setCancelStatus('เกิดข้อผิดพลาดที่ไม่คาดคิด');
+    } finally {
+        setTimeout(() => setCancelStatus(null), 2000);
+    }
+};
+
+
+
+    const fetchMyTasks = async () => {
+        await Promise.all([fetchAcceptedTasks(), fetchCreatedTasks()]);
+    };
+
+
     // ✅ ฟังก์ชันสำหรับแสดง Modal แจ้งเตือนเมื่อภารกิจหมดอายุ
     const showExpirationNotificationModal = (taskId, taskTitle) => {
         setExpiredTaskId(taskId);
@@ -615,23 +625,12 @@ const handleDeleteTask = (taskId, taskTitle) => {
                                         const images = toArray(task.image_urls);
                                         const urgency = (task.urgency || 'ไม่ด่วน').trim();
 
-                                        // แสดงปุ่มต่ออายุหรือลบถ้าภารกิจหมดอายุ
-                                        const isExpired = task.expired_status === 'expired';
-
                                         return (
                                             <div key={task.id} style={styles.card}>
-                                                {/* Icon สำหรับลบโพสต์ (ใหม่) */}
-                                                {isExpired && (
-                                                    <div>
-                                                        <p>ภารกิจ "{task.title}" หมดอายุแล้ว</p>
-                                                        <button onClick={() => handleRenewTask(task.id)}>ต่ออายุภารกิจ</button>
-                                                        <button onClick={() => handleDeleteTask(task.id)}>ลบภารกิจ</button>
-                                                    </div>
-                                                )}
-
+                                                {/* แสดงจำนวนผู้รับสมัครจริง / จำนวนสูงสุด */}
                                                 <div style={styles.statusRow}>
                                                     <span style={{ ...styles.badge, background: '#E7F1FF', color: '#1D4ED8' }}>
-                                                        ภารกิจของคุณ
+                                                        ผู้รับสมัคร {task.current_applicants}/{task.max_applicants}
                                                     </span>
                                                     <span
                                                         style={{
@@ -663,23 +662,13 @@ const handleDeleteTask = (taskId, taskTitle) => {
                                                     {task.faculty && <span style={styles.tag}>#{task.faculty}</span>}
                                                 </div>
 
-                                                <div style={styles.metaRow}>
-                                                    <div style={styles.metaItem}>
-                                                        <span style={styles.metaDot} /> สิ้นสุด <strong>{formatDate(task.deadline)}</strong>
-                                                    </div>
-                                                    <div style={styles.metaItem}>
-                                                        <span style={styles.metaDot} /> แต้ม <strong>{task.reward_points}</strong>
-                                                    </div>
-                                                </div>
-
                                                 <div style={styles.btnRow}>
                                                     <button
                                                         style={styles.secondaryBtn}
-                                                        onClick={() => setTaskDetails(task)} // ✅ เปิด modal
+                                                        onClick={() => setTaskDetails(task)}
                                                     >
                                                         ดูรายละเอียด
                                                     </button>
-
                                                     <button
                                                         style={styles.editBtn}
                                                         onClick={() => navigate(`/editpost/${task.id}`)}
@@ -690,6 +679,8 @@ const handleDeleteTask = (taskId, taskTitle) => {
                                             </div>
                                         );
                                     })}
+
+
                                 </div>
                             )}
 

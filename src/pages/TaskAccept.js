@@ -15,7 +15,7 @@ export default function TaskAccept() {
     const [currentUserName, setCurrentUserName] = useState('');
     const [showAcceptModal, setShowAcceptModal] = useState(false);
     const [accepting, setAccepting] = useState(false);
-
+    const [notification, setNotification] = useState({ message: '', type: '' });
     console.log("ID from useParams:", id);
 
 
@@ -178,93 +178,235 @@ export default function TaskAccept() {
         setAccepting(true);
     };
 
-    const confirmAcceptTask = async () => {
-        if (!currentUserId || !task) {
-            alert('กรุณาเข้าสู่ระบบก่อนรับภารกิจ หรือไม่พบข้อมูลภารกิจ');
+   const confirmAcceptTask = async () => {
+    if (!currentUserId || !task) {
+        setNotification({ message: 'กรุณาเข้าสู่ระบบก่อนรับภารกิจ หรือไม่พบข้อมูลภารกิจ', type: 'error' });
+        return;
+    }
+
+    setAccepting(true);
+    console.log("➡️ confirmAcceptTask START", { currentUserId, task });
+
+    try {
+        // ตรวจสอบวันหมดอายุของภารกิจ
+        if (new Date(task.deadline) < new Date() && task.status === 'expired') {
+            setNotification({ message: 'ภารกิจนี้หมดอายุแล้ว', type: 'error' });
+            setAccepting(false);
+            navigate('/home');
             return;
         }
 
-        setAccepting(true);
+        // ตรวจสอบการสมัครภารกิจที่มีอยู่แล้ว
+        const { data: existingApplication, error: existingErr } = await supabase
+            .from('task_applications')
+            .select('id, status')
+            .eq('user_id', currentUserId)
+            .eq('task_id', id)
+            .maybeSingle(); // แก้จาก .single()
 
-        console.log("➡️ confirmAcceptTask START", { currentUserId, task });
+        console.log("🔎 existing application:", existingApplication);
+        console.log("❌ existing application error:", existingErr);
 
-        try {
-            // ตรวจสอบสถานะของภารกิจว่าหมดอายุหรือไม่
-            if (new Date(task.deadline) < new Date() && task.status === 'expired') {
-                alert('ภารกิจนี้หมดอายุแล้ว');
-                setAccepting(false);
-                navigate('/home');
-                return;
-            }
+        let resultError;
 
-            // ฟังก์ชันการรับภารกิจ
-            const { data: existingApplication, error: existingErr } = await supabase
+        if (existingApplication && existingApplication.status === 'applied') {
+            // ถ้าผู้ใช้ได้สมัครภารกิจแล้ว
+            setNotification({ message: 'คุณได้รับภารกิจนี้ไปแล้ว', type: 'info' });
+            setAccepting(false);
+            return;
+        } else if (existingApplication && existingApplication.status === 'cancelled') {
+            // ถ้าเป็นการยกเลิกสมัคร, เปลี่ยนสถานะเป็น applied
+            console.log('🔄 Found a cancelled application. Updating status to "applied".');
+            const { error } = await supabase
                 .from('task_applications')
-                .select('id, status')
-                .eq('user_id', currentUserId)
-                .eq('task_id', id)
+                .update({
+                    status: 'applied',
+                    applied_at: new Date().toISOString()
+                })
+                .eq('id', existingApplication.id)
+                .select();
+            resultError = error;
+
+            if (!resultError) {
+                setNotification({ message: 'คุณได้เริ่มรับภารกิจนี้อีกครั้ง', type: 'success' });
+            }
+        } else {
+            // ถ้าไม่มีการสมัคร, ให้ทำการสมัครใหม่
+            console.log('📝 No existing application. Inserting new one.');
+            const { error } = await supabase
+                .from('task_applications')
+                .insert({
+                    task_id: id,
+                    user_id: currentUserId,
+                    status: 'applied',
+                    applied_at: new Date().toISOString()
+                })
+                .select();
+            resultError = error;
+            if (!resultError) {
+                setNotification({ message: 'รับภารกิจสำเร็จแล้ว!', type: 'success' });
+            }
+        }
+
+        if (resultError) {
+            console.error('❌ Error during task application:', resultError);
+            setNotification({ message: 'เกิดข้อผิดพลาดในการรับภารกิจ', type: 'error' });
+        } else {
+            // อัปเดตจำนวนผู้สมัคร (current_applicants) ในตาราง tasks
+            const { data: currentTask, error: fetchError } = await supabase
+                .from('tasks')
+                .select('current_applicants')
+                .eq('id', id)
                 .single();
 
-            console.log("🔎 existing application:", existingApplication);
-            console.log("❌ existing application error:", existingErr);
-
-            let resultData;
-            let resultError;
-
-            if (existingApplication && existingApplication.status === 'cancelled') {
-                console.log('🔄 Found a cancelled application. Updating status to "applied".');
-                const { data, error } = await supabase
-                    .from('task_applications')
-                    .update({
-                        status: 'applied',
-                    })
-                    .eq('id', existingApplication.id)
-                    .select();
-                resultData = data;
-                resultError = error;
-            } else if (existingApplication) {
-                alert('คุณได้รับภารกิจนี้ไปแล้ว');
-                setShowAcceptModal(false);
-                setAccepting(false);
-                return;
+            if (fetchError) {
+                console.error("Error fetching current_applicants:", fetchError);
             } else {
-                console.log('📝 No existing application. Inserting new one.');
-                const { data, error } = await supabase
-                    .from('task_applications')
-                    .insert({
-                        task_id: id,
-                        user_id: currentUserId,
-                        status: 'applied',
-                        applied_at: new Date().toISOString()
-                    })
-                    .select();
-                resultData = data;
-                resultError = error;
+                const newCount = (currentTask?.current_applicants || 0) + 1;  // เพิ่มจำนวนผู้สมัคร
+                const { error: updateTaskError } = await supabase
+                    .from('tasks')
+                    .update({ current_applicants: newCount })
+                    .eq('id', id);
+                if (updateTaskError) {
+                    console.error("Error updating current_applicants:", updateTaskError);
+                }
             }
 
-            if (resultError) {
-                console.error('❌ Error during task application:', resultError);
-                alert('เกิดข้อผิดพลาดในการรับภารกิจ');
-            } else {
-                await createNotification({
-                    taskId: task.id,
-                    creatorUserId: task.creator_id,
-                    applicantUserId: currentUserId,
-                    applicantName: currentUserName,
-                    taskTitle: task.title
-                });
+            // ตรวจสอบค่าหลังการอัปเดต
+            const { data: updatedTask, error: updateError } = await supabase
+                .from('tasks')
+                .select('current_applicants')
+                .eq('id', id)
+                .single();
 
-                alert('รับภารกิจเรียบร้อยแล้ว!');
-                setShowAcceptModal(false);
+            if (updateError) {
+                console.error("Error fetching updated task:", updateError);
+            } else {
+                console.log("Updated current_applicants:", updatedTask?.current_applicants);
             }
 
-        } catch (error) {
-            console.error('Unexpected error:', error);
-            alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
-        } finally {
-            setAccepting(false);
+            await createNotification({
+                taskId: task.id,
+                creatorUserId: task.creator_id,
+                applicantUserId: currentUserId,
+                applicantName: currentUserName,
+                taskTitle: task.title
+            });
+
+            setTimeout(() => {
+                navigate('/home');
+            }, 2000);
         }
-    };
+
+    } catch (error) {
+        console.error('Unexpected error:', error);
+        setNotification({ message: 'เกิดข้อผิดพลาดที่ไม่คาดคิด', type: 'error' });
+    } finally {
+        setAccepting(false);
+    }
+};
+
+
+// ฟังก์ชันสำหรับยกเลิกการสมัคร (ลด `current_applicants`):
+const cancelTaskApplication = async () => {
+    if (!currentUserId || !task) {
+        setNotification({ message: 'กรุณาเข้าสู่ระบบก่อนยกเลิกภารกิจ หรือไม่พบข้อมูลภารกิจ', type: 'error' });
+        return;
+    }
+
+    setAccepting(true);
+    console.log("➡️ cancelTaskApplication START", { currentUserId, task });
+
+    try {
+        // ตรวจสอบการสมัครภารกิจที่มีอยู่แล้ว
+        const { data: existingApplication, error: existingErr } = await supabase
+            .from('task_applications')
+            .select('id, status')
+            .eq('user_id', currentUserId)
+            .eq('task_id', id)
+            .maybeSingle(); // แก้จาก .single()
+
+        console.log("🔎 existing application:", existingApplication);
+        console.log("❌ existing application error:", existingErr);
+
+        let resultError;
+
+        if (existingApplication && existingApplication.status === 'applied') {
+            console.log('🔄 Found an active application. Updating status to "cancelled".');
+            const { error } = await supabase
+                .from('task_applications')
+                .update({
+                    status: 'cancelled',
+                    applied_at: new Date().toISOString()
+                })
+                .eq('id', existingApplication.id)
+                .select();
+            resultError = error;
+
+            if (!resultError) {
+                setNotification({ message: 'คุณได้ยกเลิกการรับภารกิจนี้แล้ว', type: 'success' });
+            }
+        } else if (existingApplication && existingApplication.status === 'cancelled') {
+            setNotification({ message: 'คุณยังไม่ได้รับภารกิจนี้', type: 'info' });
+            setAccepting(false);
+            return;
+        } else {
+            setNotification({ message: 'ไม่พบการสมัครภารกิจนี้', type: 'error' });
+            setAccepting(false);
+            return;
+        }
+
+        if (resultError) {
+            console.error('❌ Error during task application cancellation:', resultError);
+            setNotification({ message: 'เกิดข้อผิดพลาดในการยกเลิกภารกิจ', type: 'error' });
+        } else {
+            // ลดจำนวนผู้สมัคร (current_applicants) ในตาราง tasks
+            const { data: currentTask, error: fetchError } = await supabase
+                .from('tasks')
+                .select('current_applicants')
+                .eq('id', id)
+                .single();
+
+            if (fetchError) {
+                console.error("Error fetching current_applicants:", fetchError);
+            } else {
+                const newCount = Math.max(0, (currentTask?.current_applicants || 0) - 1);  // ลดจำนวนผู้สมัคร
+                const { error: updateTaskError } = await supabase
+                    .from('tasks')
+                    .update({ current_applicants: newCount })
+                    .eq('id', id);
+                if (updateTaskError) {
+                    console.error("Error updating current_applicants:", updateTaskError);
+                }
+            }
+
+            // ตรวจสอบค่าหลังการอัปเดต
+            const { data: updatedTask, error: updateError } = await supabase
+                .from('tasks')
+                .select('current_applicants')
+                .eq('id', id)
+                .single();
+
+            if (updateError) {
+                console.error("Error fetching updated task:", updateError);
+            } else {
+                console.log("Updated current_applicants:", updatedTask?.current_applicants);
+            }
+
+            setTimeout(() => {
+                navigate('/home');
+            }, 2000);
+        }
+
+    } catch (error) {
+        console.error('Unexpected error:', error);
+        setNotification({ message: 'เกิดข้อผิดพลาดที่ไม่คาดคิด', type: 'error' });
+    } finally {
+        setAccepting(false);
+    }
+};
+
+
 
 
     const formatDate = (dateString) => {
