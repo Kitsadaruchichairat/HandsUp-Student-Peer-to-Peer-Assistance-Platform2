@@ -542,9 +542,6 @@ export default function Home() {
 
                                             )}
 
-                                            <span style={styles.metaDot} /> ผู้รับสมัคร <strong>{Number(task.current_applicants) || 0}/{Number(task.max_applicants) || 1}</strong>
-
-
                                             {!(isOwner || isUserAdmin) && (
                                                 <button
                                                     type="button"
@@ -602,6 +599,19 @@ export default function Home() {
                                             >
                                                 {urgency}
                                             </span>
+                                            {/* ✅ ส่วนแสดงจำนวนผู้รับสมัครแบบใหม่ */}
+                                            <span style={{
+                                                ...styles.badge,
+                                                background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
+                                                color: '#475569',
+                                                border: '1px solid #e2e8f0',
+                                                fontSize: '12px',
+                                                fontWeight: '600',
+                                                minWidth: '50px',
+                                                textAlign: 'center'
+                                            }}>
+                                                จำนวนผู้สมัคร {Number(task.current_applicants) || 0} / {Number(task.max_applicants) || 1} คน
+                                            </span>
                                         </div>
 
                                         <div style={styles.imageWrap}>
@@ -647,9 +657,6 @@ export default function Home() {
                                             <div style={styles.metaItem}>
                                                 <span style={styles.metaDot} /> แต้ม <strong>{task.reward_points || 0}</strong>
                                             </div>
-
-
-
                                         </div>
 
                                         <div style={styles.btnRow}>
@@ -902,7 +909,7 @@ const styles = {
         right: 12,
         zIndex: 2
     },
-    statusRow: { display: 'flex', gap: 8 },
+    statusRow: { display: 'flex', gap: 8, flexWrap: 'wrap' },
     badge: {
         fontSize: 12,
         fontWeight: 700,
