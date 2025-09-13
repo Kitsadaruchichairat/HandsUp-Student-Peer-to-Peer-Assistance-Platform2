@@ -204,7 +204,7 @@ const ChatOverlay = () => {
       const [{ data, error }, { data: cs, error: csErr }] = await Promise.all([
         supabase
           .from('tasks')
-          .select('id, title, deadline, image_urls, faculty, description')
+          .select('id, title, deadline, image_urls, faculty, description, creator_id') // ⭐ เพิ่ม creator_id
           .eq('id', selectedChat.taskId)
           .single(),
         supabase
@@ -690,24 +690,27 @@ const ChatOverlay = () => {
                 )}
               </div>
 
-              <button
-                onClick={() => setShowTaskPopup(true)}
-                style={{
-                  padding: '6px 12px',
-                  borderRadius: 9999,
-                  border: `1px solid ${primaryGreen}`,
-                  backgroundColor: primaryGreen,
-                  color: '#fff',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: myConfirmed ? 'default' : 'pointer',
-                  whiteSpace: 'nowrap',
-                  transition: 'background-color 0.2s',
-                }}
-                disabled={myConfirmed}
-              >
-                {myConfirmed ? 'ยืนยันแล้ว' : 'แจ้งเสร็จสิ้นภารกิจ'}
-              </button>
+              {/* ⭐ แก้ไขโค้ดส่วนนี้ ⭐ */}
+              {taskDetails?.creator_id !== currentUserId && (
+                <button
+                  onClick={() => setShowTaskPopup(true)}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 9999,
+                    border: `1px solid ${primaryGreen}`,
+                    backgroundColor: primaryGreen,
+                    color: '#fff',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: myConfirmed ? 'default' : 'pointer',
+                    whiteSpace: 'nowrap',
+                    transition: 'background-color 0.2s',
+                  }}
+                  disabled={myConfirmed}
+                >
+                  {myConfirmed ? 'ยืนยันแล้ว' : 'แจ้งเสร็จสิ้นภารกิจ'}
+                </button>
+              )}
             </div>
           )}
 
@@ -919,7 +922,7 @@ const ChatOverlay = () => {
                     <div>สถานะ: {renderMyConfirmBadge()}</div>
                   </div>
                 </div>
-                {!myConfirmed && (
+                {!myConfirmed && taskDetails?.creator_id !== currentUserId && (
                   <div style={popupFooterStyle}>
                     <button
                       onClick={() => setShowTaskPopup(false)}
