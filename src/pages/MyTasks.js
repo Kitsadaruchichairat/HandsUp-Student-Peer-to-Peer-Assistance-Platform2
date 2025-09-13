@@ -67,6 +67,10 @@ export default function MyTasks() {
         setShowDeleteModal(true);
     };
 
+    // ฟังก์ชันอัปเดตจำนวนผู้สมัครในตาราง task_applications
+
+
+
 
     // ดึงข้อมูลผู้ใช้ปัจจุบัน
     // แก้ไขฟังก์ชันนี้ใน MyTasks.js
@@ -130,74 +134,49 @@ export default function MyTasks() {
 
     // ดึงภารกิจที่รับมาแล้ว
     // ดึงภารกิจที่รับมาแล้ว
-    const fetchAcceptedTasks = async () => {
-        if (!currentUserId) return;
+   const fetchCreatedTasks = async () => {
+    if (!currentUserId) return;
 
-        try {
-            const { data, error } = await supabase
-                .from('task_applications')
-                .select(`
-                id,
-                status,
-                applied_at,
-                tasks (
-                    id,
-                    title,
-                    description,
-                    category,
-                    faculty,
-                    reward_points,
-                    deadline,
-                    urgency,
-                    image_urls,
-                    status
-                )
+    try {
+        const { data, error } = await supabase
+            .from('tasks')
+            .select(`
+                id, 
+                title, 
+                max_applicants, 
+                image_urls, 
+                urgency, 
+                category, 
+                faculty, 
+                description
             `)
-                .eq('user_id', currentUserId)
-                .neq('status', 'cancelled') // 🆕 เพิ่มเงื่อนไขนี้
-                .order('applied_at', { ascending: false });
+            .eq('creator_id', currentUserId)
+            .order('created_at', { ascending: false });
 
-            if (error) {
-                console.error('Error fetching accepted tasks:', error);
-                return;
-            }
-
-            setAcceptedTasks(data || []);
-        } catch (error) {
-            console.error('Unexpected error:', error);
+        if (error) {
+            console.error('Error fetching created tasks:', error);
+            return;
         }
-    };
 
-    // ดึงภารกิจที่สร้างไว้
-    const fetchCreatedTasks = async () => {
-        if (!currentUserId) return;
-
-        try {
-            const { data, error } = await supabase
-                .from('tasks')
-                .select(`id, title, current_applicants, max_applicants, task_applications(status), image_urls, urgency, category, faculty, description`)
-                .eq('creator_id', currentUserId)
-                .order('created_at', { ascending: false });
-
-            if (!error) {
-                console.log('👀 createdTasks from DB:', data); // เช็คว่าของจริงเป็น 0 แล้วหรือยัง
-                setCreatedTasks(data || []);
-            }
-
-            // ✅ นับจำนวนผู้สมัครจริง
-            const mappedData = data.map(task => ({
+        // ✅ ใช้ current_applicants จากตาราง tasks โดยตรง
+        const mappedData = data.map(task => {
+            return {
                 ...task,
-                current_applicants: task.current_applicants, // เอาตรง ๆ จากตาราง tasks
-                max_applicants: task.max_applicants
-            }));
+                current_applicants: task.current_applicants || 0
+            };
+        });
 
-            setCreatedTasks(mappedData || []);
-        } catch (error) {
-            console.error('Unexpected error:', error);
-        } finally {
-            setLoading(false);
-        }
-    };
+        setCreatedTasks(mappedData || []);
+    } catch (error) {
+        console.error('Unexpected error:', error);
+    } finally {
+        setLoading(false);
+    }
+};
+
+
+
+
 
 
     const [checkedExpiredTasks, setCheckedExpiredTasks] = useState(new Set());
@@ -230,17 +209,27 @@ export default function MyTasks() {
         fetchCurrentUser();
     }, []);
 
-    useEffect(() => {
-        if (currentUserId) {
-            fetchAcceptedTasks();
-            fetchCreatedTasks();
-            setLoading(false);
-            // เพิ่มเงื่อนไขนี้เพื่อเปลี่ยน Tab เมื่อกลับมาจากหน้าแก้ไข
-            if (location.state?.fromEdit) {
-                setActiveTab('created');
+
+   useEffect(() => {
+        const loadMyTasks = async () => {
+            if (currentUserId) {
+                setLoading(true);
+                await fetchMyTasks();
+                setLoading(false);
             }
+        };
+
+        loadMyTasks();
+
+        // เพิ่มเงื่อนไขนี้เพื่อเปลี่ยน Tab เมื่อกลับมาจากหน้าแก้ไข
+        if (location.state?.fromEdit) {
+            setActiveTab('created');
         }
+
     }, [currentUserId, location.state]);
+
+   
+
 
     // ยกเลิกการรับภารกิจ
     const handleCancelApplication = (taskId, taskTitle) => {
@@ -266,65 +255,97 @@ export default function MyTasks() {
         }
     };
 
+
+
+    // ✅ แก้ไขฟังก์ชัน confirmCancelApplication
     // ✅ แก้ไขฟังก์ชัน confirmCancelApplication
     const confirmCancelApplication = async () => {
-    try {
-        setCancelStatus('กำลังยกเลิก...');
+        try {
+            setCancelStatus('กำลังยกเลิก...');
 
-        // 1. อัปเดตสถานะการสมัครในตาราง task_applications
-        const { error: appError } = await supabase
-            .from('task_applications')
-            .update({ status: 'cancelled' })
-            .eq('task_id', selectedTaskId)
-            .eq('user_id', currentUserId)
-            .eq('status', 'applied');
+            // 1. อัปเดตสถานะการสมัครในตาราง task_applications
+            const { error: appError } = await supabase
+                .from('task_applications')
+                .update({ status: 'cancelled' })
+                .eq('task_id', selectedTaskId)
+                .eq('user_id', currentUserId)
+                .eq('status', 'applied');
 
-        if (appError) {
-            console.error('Error cancelling application:', appError);
-            setCancelStatus('การยกเลิกไม่สำเร็จ');
-            return;
+            if (appError) {
+                console.error('Error cancelling application:', appError);
+                setCancelStatus('การยกเลิกไม่สำเร็จ');
+                return;
+            }
+
+            // 2. อัปเดตจำนวนผู้สมัครในตาราง tasks
+            const { data: taskData } = await supabase
+                .from('tasks')
+                .select('current_applicants')
+                .eq('id', selectedTaskId)
+                .single();
+
+            if (taskData) {
+                const newCount = Math.max(0, (taskData.current_applicants || 0) - 1);
+                const { error: updateError } = await supabase
+                    .from('tasks')
+                    .update({ current_applicants: newCount })
+                    .eq('id', selectedTaskId);
+
+                if (updateError) {
+                    console.error('Error updating current_applicants:', updateError);
+                }
+            }
+
+            setCancelStatus('ยกเลิกภารกิจสำเร็จ!');
+            setShowCancelModal(false);
+            fetchMyTasks(); // รีเฟรชข้อมูลภารกิจ
+
+        } catch (error) {
+            console.error('Unexpected error during cancellation:', error);
+            setCancelStatus('เกิดข้อผิดพลาดที่ไม่คาดคิด');
+        } finally {
+            setTimeout(() => setCancelStatus(null), 2000);
         }
+    };
 
-        // 2. นับจำนวนผู้สมัครใหม่และอัปเดตในตาราง tasks
-        const { count, error: countError } = await supabase
-            .from('task_applications')
-            .select('*', { count: 'exact' })
-            .eq('task_id', selectedTaskId)
-            .eq('status', 'applied');
+ const fetchAcceptedTasks = async () => {
+        if (!currentUserId) return;
 
-        if (countError) {
-            console.error('Error counting applicants:', countError);
-            setCancelStatus('การนับผู้สมัครไม่สำเร็จ');
-            return;
+        try {
+            const { data, error } = await supabase
+                .from('task_applications')
+                .select(`
+                    id,
+                    applied_at,
+                    status,
+                    tasks(
+                        id,
+                        title,
+                        description,
+                        image_urls,
+                        urgency,
+                        category,
+                        faculty,
+                        reward_points,
+                        deadline
+                    )
+                `)
+                .eq('user_id', currentUserId)
+                .in('status', ['applied', 'approved'])
+                .order('created_at', { ascending: false });
+
+            if (error) {
+                console.error('Error fetching accepted tasks:', error);
+                return;
+            }
+            setAcceptedTasks(data || []);
+        } catch (error) {
+            console.error('Unexpected error in fetchAcceptedTasks:', error);
         }
-
-        const { error: taskError } = await supabase
-            .from('tasks')
-            .update({ current_applicants: count })
-            .eq('id', selectedTaskId);
-
-        if (taskError) {
-            console.error('Error updating tasks applicants count:', taskError);
-            setCancelStatus('การอัปเดตจำนวนผู้สมัครไม่สำเร็จ');
-            return;
-        }
-
-        // 3. แสดงผลสำเร็จและดึงข้อมูลใหม่มาอัปเดตหน้าจอ
-        setCancelStatus('ยกเลิกภารกิจสำเร็จ!');
-        setShowCancelModal(false);
-        fetchMyTasks();
-    } catch (error) {
-        console.error('Unexpected error during cancellation:', error);
-        setCancelStatus('เกิดข้อผิดพลาดที่ไม่คาดคิด');
-    } finally {
-        setTimeout(() => setCancelStatus(null), 2000);
-    }
-};
-
-
+    };
 
     const fetchMyTasks = async () => {
-        await Promise.all([fetchAcceptedTasks(), fetchCreatedTasks()]);
+        await Promise.all([fetchAcceptedTasks(),fetchCreatedTasks()]);
     };
 
 
@@ -608,6 +629,8 @@ export default function MyTasks() {
 
                     ) : (
                         <div style={styles.content}>
+
+
                             {createdTasks.length === 0 ? (
                                 <div style={styles.emptyState}>
                                     <span style={{ fontSize: '48px', marginBottom: '16px' }}>✏️</span>
@@ -643,6 +666,7 @@ export default function MyTasks() {
                                                     </span>
                                                 </div>
 
+
                                                 {/* รูปภาพ */}
                                                 <div style={styles.imageWrap}>
                                                     {images.length === 0 ? (
@@ -662,6 +686,15 @@ export default function MyTasks() {
                                                     {task.faculty && <span style={styles.tag}>#{task.faculty}</span>}
                                                 </div>
 
+                                                <div style={styles.metaRow}>
+                                                    <div style={styles.metaItem}>
+                                                        <span style={styles.metaDot} /> สิ้นสุด <strong>{formatDate(task.deadline)}</strong>
+                                                    </div>
+                                                    <div style={styles.metaItem}>
+                                                        <span style={styles.metaDot} /> แต้ม <strong>{task.reward_points}</strong>
+                                                    </div>
+                                                </div>
+
                                                 <div style={styles.btnRow}>
                                                     <button
                                                         style={styles.secondaryBtn}
@@ -679,10 +712,10 @@ export default function MyTasks() {
                                             </div>
                                         );
                                     })}
-
-
                                 </div>
                             )}
+
+
 
                         </div>
                     )}

@@ -34,85 +34,92 @@ export default function Home() {
     const [sortBy, setSortBy] = useState("created_at");
 
 
+const fetchCurrentApplicants = async (taskId) => {
+    const { data, error } = await supabase
+        .from('task_applications')
+        .select('id')
+        .eq('task_id', taskId)
+        .eq('status', 'applied');  // เฉพาะที่มีสถานะ 'applied'
+    
+    if (error) {
+        console.error('Error fetching task applicants:', error);
+        return 0;
+    }
+    return data.length;  // นับจำนวนที่มีสถานะ 'applied'
+};
 
+   const fetchTasks = async () => {
+    try {
+        setLoading(true);
 
-    const fetchTasks = async () => {
-        try {
-            setLoading(true);
+        const { data: { user } } = await supabase.auth.getUser();
+        let currentUserId = null;
 
-            const { data: { user } } = await supabase.auth.getUser();
-            let currentUserId = null;
-
-            if (user) {
-                const { data: userData } = await supabase
-                    .from('users')
-                    .select('id')
-                    .eq('auth_id', user.id)
-                    .single();
-                if (userData) currentUserId = userData.id;
-            }
-
-            // ดึง tasks พร้อม task_applications
-            let { data: tasksData, error } = await supabase
-                .from('tasks')
-                .select('*, task_applications(*)')
-                .order(sortBy, { ascending: false });
-
-            if (error) { console.error(error); return; }
-            const now = new Date();
-            const tasksToUpdate = [];
-
-            // อัปเดต expired
-            tasksData.forEach(task => {
-                if (task.deadline && new Date(task.deadline) < now && task.expired_status !== 'expired') {
-                    tasksToUpdate.push(task.id);
-                }
-            });
-
-            if (tasksToUpdate.length > 0) {
-                const { error: updateError } = await supabase
-                    .from('tasks')
-                    .update({ expired_status: 'expired' })
-                    .in('id', tasksToUpdate);
-                if (updateError) console.error('Error updating expired tasks:', updateError);
-
-                // อัปเดต memory ด้วย
-                tasksData = tasksData.map(task => ({
-                    ...task,
-                    expired_status: task.deadline && new Date(task.deadline) < now ? 'expired' : task.expired_status
-                }));
-            }
-
-            // ✅ กรองเฉพาะ task ที่ไม่ expired และนับ current_applicants จริง
-            // กรองเฉพาะ task ที่ไม่ expired และนับ current_applicants
-            const mappedTasks = tasksData
-    .map(task => {
-        const current_applicants = (task.task_applications || [])
-            .filter(app => app.status?.trim() === 'applied').length;
-
-        return {
-            ...task,
-            current_applicants,
-            urgency: (task.urgency || 'ไม่ด่วน').trim(),
-            expired_status: task.expired_status || 'not_expired',
-        };
-    })
-    // กรองเฉพาะ task ที่ไม่หมดอายุ
-    .filter(task => task.expired_status !== 'expired')
-    // กรอง task ของเจ้าของโพสต์ออก
-    .filter(task => task.creator_id !== currentUserId);
-
-
-            setTasks(mappedTasks);
-
-
-
-        } catch (error) {
-            console.error('Unexpected error fetching tasks:', error);
-        } finally {
-            setLoading(false);
+        if (user) {
+            const { data: userData } = await supabase
+                .from('users')
+                .select('id')
+                .eq('auth_id', user.id)
+                .single();
+            if (userData) currentUserId = userData.id;
         }
-    };
+
+        // ✅ ดึง tasks โดยไม่ดึง task_applications เพราะจะใช้ RPC function แทน
+        let { data: tasksData, error } = await supabase
+            .from('tasks')
+            .select('*')
+            .neq('creator_id', currentUserId)
+            .order(sortBy, { ascending: false });
+
+        if (error) { 
+            console.error(error); 
+            return; 
+        }
+
+        const now = new Date();
+        const tasksToUpdate = [];
+
+        // อัปเดต expired
+        tasksData.forEach(task => {
+            if (task.deadline && new Date(task.deadline) < now && task.expired_status !== 'expired') {
+                tasksToUpdate.push(task.id);
+            }
+        });
+
+        if (tasksToUpdate.length > 0) {
+            const { error: updateError } = await supabase
+                .from('tasks')
+                .update({ expired_status: 'expired' })
+                .in('id', tasksToUpdate);
+            if (updateError) console.error('Error updating expired tasks:', updateError);
+
+            tasksData = tasksData.map(task => ({
+                ...task,
+                expired_status: task.deadline && new Date(task.deadline) < now ? 'expired' : task.expired_status
+            }));
+        }
+
+        // ✅ ใช้ current_applicants จากตาราง tasks โดยตรง (วิธีที่ง่ายที่สุด)
+        const mappedTasks = tasksData.map((task) => {
+            return {
+                ...task,
+                current_applicants: task.current_applicants || 0,
+                urgency: (task.urgency || 'ไม่ด่วน').trim(),
+                expired_status: task.expired_status || 'not_expired',
+            };
+        });
+
+        // ✅ กรอง tasks ที่ยังไม่หมดอายุ
+        const filteredTasks = mappedTasks.filter(task => task.expired_status !== 'expired');
+
+        setTasks(filteredTasks);
+
+    } catch (error) {
+        console.error('Unexpected error fetching tasks:', error);
+    } finally {
+        setLoading(false);
+    }
+};
 
 
 
@@ -378,84 +385,104 @@ export default function Home() {
     };
 
     const confirmAcceptTask = async () => {
-        setAccepting(true);
+    setAccepting(true);
 
-        try {
-            // ตรวจสอบว่าผู้ใช้รับภารกิจนี้แล้วหรือยัง
-            const { data: existingApplication } = await supabase
-                .from("task_applications")
-                .select("id")
-                .eq("task_id", selectedTaskId)
-                .eq("user_id", currentUserId)
-                .maybeSingle();
+    try {
+        // ตรวจสอบว่าผู้ใช้รับภารกิจนี้แล้วหรือยัง
+        const { data: existingApplication } = await supabase
+            .from("task_applications")
+            .select("id")
+            .eq("task_id", selectedTaskId)
+            .eq("user_id", currentUserId)
+            .maybeSingle();
 
-            if (existingApplication) {
-                alert("คุณได้รับภารกิจนี้ไปแล้ว");
-                setShowAcceptModal(false);
-                setAccepting(false);
-                return;
-            }
-
-            // 1) บันทึกการรับภารกิจ
-            const { error } = await supabase.from("task_applications").insert({
-                task_id: selectedTaskId,
-                user_id: currentUserId,
-                status: "applied",
-                applied_at: new Date().toISOString(),
-            });
-
-            if (error) {
-                console.error("Error applying for task:", error);
-                alert("เกิดข้อผิดพลาดในการรับภารกิจ: " + error.message);
-                setAccepting(false);
-                return;
-            }
-
-            // 2) หาข้อมูลเจ้าของโพสต์
-            const { data: taskData, error: taskError } = await supabase
-                .from("tasks")
-                .select("creator_id, title")
-                .eq("id", selectedTaskId)
-                .single();
-
-            if (taskError || !taskData) {
-                console.error("Error fetching task:", taskError);
-                alert("ไม่พบข้อมูลภารกิจ");
-                setAccepting(false);
-                return;
-            }
-
-            const partnerId = taskData.creator_id;
-
-            // 3) สร้างข้อความแรกใน messages
-            const { error: insertMsgError } = await supabase.from("messages").insert({
-                task_id: selectedTaskId,
-                sender_id: currentUserId,
-                receiver_id: partnerId,
-                message: `ฉันได้กดรับภารกิจ "${taskData.title}" แล้ว 🎉`,
-                created_at: new Date().toISOString(),
-                is_read: false,
-            });
-
-            if (insertMsgError) {
-                console.error("Error inserting message:", insertMsgError);
-                alert("เกิดข้อผิดพลาดในการสร้างแชท: " + insertMsgError.message);
-                setAccepting(false);
-                return;
-            }
-
-            // 4) เด้งไปห้องแชททันที
-            navigate(`/chats/${partnerId}`);
-
-            alert("รับภารกิจเรียบร้อยแล้ว!");
+        if (existingApplication) {
+            alert("คุณได้รับภารกิจนี้ไปแล้ว");
             setShowAcceptModal(false);
-        } catch (error) {
-            console.error("Unexpected error:", error);
-            alert("เกิดข้อผิดพลาดที่ไม่คาดคิด");
-        } finally {
             setAccepting(false);
+            return;
         }
-    };
+
+        // 1) บันทึกการรับภารกิจ
+        const { error } = await supabase.from("task_applications").insert({
+            task_id: selectedTaskId,
+            user_id: currentUserId,
+            status: "applied",
+            applied_at: new Date().toISOString(),
+        });
+
+        if (error) {
+            console.error("Error applying for task:", error);
+            alert("เกิดข้อผิดพลาดในการรับภารกิจ: " + error.message);
+            setAccepting(false);
+            return;
+        }
+
+        // 2) หาข้อมูลเจ้าของโพสต์
+        const { data: taskData, error: taskError } = await supabase
+            .from("tasks")
+            .select("creator_id, title")
+            .eq("id", selectedTaskId)
+            .single();
+
+        if (taskError || !taskData) {
+            console.error("Error fetching task:", taskError);
+            alert("ไม่พบข้อมูลภารกิจ");
+            setAccepting(false);
+            return;
+        }
+
+        const partnerId = taskData.creator_id;
+
+        // 3) สร้างข้อความแรกใน messages
+        const { error: insertMsgError } = await supabase.from("messages").insert({
+            task_id: selectedTaskId,
+            sender_id: currentUserId,
+            receiver_id: partnerId,
+            message: `ฉันได้กดรับภารกิจ "${taskData.title}" แล้ว 🎉`,
+            created_at: new Date().toISOString(),
+            is_read: false,
+        });
+
+        if (insertMsgError) {
+            console.error("Error inserting message:", insertMsgError);
+            alert("เกิดข้อผิดพลาดในการสร้างแชท: " + insertMsgError.message);
+            setAccepting(false);
+            return;
+        }
+
+        // 4) อัปเดตจำนวนผู้สมัครในตาราง tasks
+        const { data: currentTaskData } = await supabase
+            .from('tasks')
+            .select('current_applicants')
+            .eq('id', selectedTaskId)
+            .single();
+
+        if (currentTaskData) {
+            const newCount = (currentTaskData.current_applicants || 0) + 1;
+            const { error: updateError } = await supabase
+                .from('tasks')
+                .update({ current_applicants: newCount })
+                .eq('id', selectedTaskId);
+
+            if (updateError) {
+                console.error('Error updating current_applicants:', updateError);
+            }
+        }
+
+        // 5) เด้งไปห้องแชททันที
+        navigate(`/chats/${partnerId}`);
+
+        alert("รับภารกิจเรียบร้อยแล้ว!");
+        setShowAcceptModal(false);
+    } catch (error) {
+        console.error("Unexpected error:", error);
+        alert("เกิดข้อผิดพลาดที่ไม่คาดคิด");
+    } finally {
+        setAccepting(false);
+    }
+};
+
 
 
     return (

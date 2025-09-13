@@ -28,7 +28,7 @@ export default function App() {
         <Route path="/rewards" element={<Rewards />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/post-task" element={<PostTask />} />
-        <Route path="/vrify" element={<VerifyCitizen />} />
+        <Route path="/verify" element={<VerifyCitizen />} />
         <Route path="/editpost/:id" element={<EditPost />} />
         <Route path="/my-tasks" element={<MyTasks/>} />
         <Route path="/task-accept/:id" element={<TaskAccept />} />
