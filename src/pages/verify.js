@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import supabase from '../supabaseClient';
+import './verify.css';
 
 const styles = {
   wrapper: {
@@ -160,7 +161,7 @@ const Modal = ({ message, onClose, type = 'error' }) => {
   
   return (
     <div style={styles.modalOverlay} onClick={onClose}>
-      <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div style={styles.modal} className="verify-modal" onClick={(e) => e.stopPropagation()}>
         <div style={styles.modalHeader}>
           <div style={{ 
             ...styles.modalIcon, 
@@ -168,12 +169,12 @@ const Modal = ({ message, onClose, type = 'error' }) => {
           }}>
             {isError ? '✗' : '✓'}
           </div>
-          <h3 style={styles.modalTitle}>
+          <h3 style={styles.modalTitle} className="verify-modal-title">
             {isError ? 'เกิดข้อผิดพลาด' : 'สำเร็จ!'}
           </h3>
         </div>
-        <p style={styles.modalMessage}>{message}</p>
-        <button style={styles.modalButton} onClick={onClose}>
+        <p style={styles.modalMessage} className="verify-modal-message">{message}</p>
+        <button style={styles.modalButton} className="verify-modal-button" onClick={onClose}>
           ตกลง
         </button>
       </div>
@@ -266,10 +267,10 @@ export default function VerifyCitizen() {
 
   return (
     <>
-      <div style={styles.wrapper}>
-        <div style={styles.container}>
-          <h2 style={styles.title}>ยืนยันตัวตน</h2>
-          <p style={styles.subtitle}>
+      <div style={styles.wrapper} className="verify-wrapper">
+        <div style={styles.container} className="verify-container">
+          <h2 style={styles.title} className="verify-title">ยืนยันตัวตน</h2>
+          <p style={styles.subtitle} className="verify-subtitle">
             เพื่อความปลอดภัยของระบบ กรุณากรอกเลขบัตรประชาชน 13 หลัก
           </p>
           
@@ -284,6 +285,7 @@ export default function VerifyCitizen() {
               value={citizenId}
               onChange={handleChange}
               placeholder="เลขบัตรประชาชน 13 หลัก"
+              className="verify-input"
               style={{
                 ...styles.input,
                 borderColor: citizenId && !/^\d{13}$/.test(citizenId) ? '#ef4444' : '#cbd5e1'
@@ -295,6 +297,7 @@ export default function VerifyCitizen() {
             </div>
             <button 
               type="submit" 
+              className="verify-button"
               style={{
                 ...styles.button,
                 ...(loading ? styles.buttonDisabled : {})

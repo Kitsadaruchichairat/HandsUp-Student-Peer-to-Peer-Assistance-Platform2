@@ -5,15 +5,16 @@ import Calendar from 'react-calendar';
 import 'react-calendar/dist/Calendar.css';
 import moment from 'moment';
 import 'moment/locale/th';
+import './Profile.css';
 
 // ตั้งค่า locale ของ moment เป็นภาษาไทย
 moment.locale('th');
 
 function StatCard({ label, value }) {
   return (
-    <div style={styles.statCard}>
-      <p style={styles.statValue}>{value}</p>
-      <p style={styles.statLabel}>{label}</p>
+    <div style={styles.statCard} className="profile-stat-card">
+      <p style={styles.statValue} className="profile-stat-value">{value}</p>
+      <p style={styles.statLabel} className="profile-stat-label">{label}</p>
     </div>
   );
 }
@@ -110,6 +111,7 @@ function MissionCalendar({ missions, onDateClick }) {
         tileClassName={tileClassName}
         onClickDay={handleClickDay}
         locale="th-TH"
+        className="profile-calendar"
       />
     </div>
   );
@@ -411,7 +413,7 @@ export default function Profile() {
           localStorage.removeItem('supabase.auth.token');
           window.location.href = '/';
         }} />
-        <div style={styles.container}>
+        <div style={styles.container} className="profile-container">
           <div style={{ textAlign: 'center', padding: '40px' }}>
             <p>กำลังโหลดข้อมูล...</p>
           </div>
@@ -427,7 +429,7 @@ export default function Profile() {
           localStorage.removeItem('supabase.auth.token');
           window.location.href = '/';
         }} />
-        <div style={styles.container}>
+        <div style={styles.container} className="profile-container">
           <div style={{ textAlign: 'center', padding: '40px' }}>
             <p style={{ color: 'red' }}>ข้อผิดพลาด: {error}</p>
             <button onClick={fetchUserProfile} style={styles.editBtn}>
@@ -446,11 +448,11 @@ export default function Profile() {
         window.location.href = '/';
       }} />
 
-      <div style={styles.container}>
-        <div style={styles.headerCard}>
+      <div style={styles.container} className="profile-container">
+        <div style={styles.headerCard} className="profile-header">
           <div style={styles.profileSection}>
-            <div style={styles.profilePic}>👤</div>
-            <div>
+            <div style={styles.profilePic} className="profile-avatar">👤</div>
+            <div className="profile-info">
               <div style={styles.nameContainer}>
                 <h2 style={styles.name}>{userData?.name || 'ยังไม่มีชื่อ-นามสกุล'}</h2>
                 {userData?.isVerified ? (
@@ -465,28 +467,28 @@ export default function Profile() {
               <p style={styles.infoText}>เข้าร่วมเมื่อ {userData?.createdAt}</p>
             </div>
           </div>
-          <button style={styles.editBtn} onClick={handleEditClick}>
+          <button style={styles.editBtn} className="profile-edit-button" onClick={handleEditClick}>
             แก้ไขโปรไฟล์
           </button>
         </div>
 
-        <div style={styles.statsRow}>
+        <div style={styles.statsRow} className="profile-stats">
           <StatCard label="แต้มสะสม" value={userData?.points?.toLocaleString() || '0'} />
           <StatCard label="ภารกิจที่ช่วย" value={userData?.missionsHelped?.toLocaleString() || '0'} />
           <StatCard label="ภารกิจที่สร้าง" value={userData?.missionsCreated?.toLocaleString() || '0'} />
         </div>
 
-        <div style={styles.calendarSection}>
-          <h3 style={styles.sectionTitle}>ปฏิทินภารกิจ ({missions.length} ภารกิจ)</h3>
+        <div style={styles.calendarSection} className="profile-calendar-section">
+          <h3 style={styles.sectionTitle} className="profile-section-title">ปฏิทินภารกิจ ({missions.length} ภารกิจ)</h3>
           <MissionCalendar missions={missions} onDateClick={handleDateClick} />
 
-          <div style={styles.missionList}>
-            <h4 style={styles.listTitle}>
+          <div style={styles.missionList} className="profile-missions-section">
+            <h4 style={styles.listTitle} className="profile-section-subtitle">
               ภารกิจในวันที่เลือก ({selectedDateMissions.length})
             </h4>
             {selectedDateMissions.length > 0 ? (
               selectedDateMissions.map(mission => (
-                <div key={mission.id} style={styles.missionCard}>
+                <div key={mission.id} style={styles.missionCard} className="profile-mission-item">
                   <img
                     src={toArray(mission.tasks.image_urls)[0] || 'https://via.placeholder.com/150'}
                     alt={mission.tasks.title}
@@ -496,8 +498,8 @@ export default function Profile() {
                     }}
                   />
                   <div style={styles.missionDetails}>
-                    <p style={styles.missionTitle}>{mission.tasks.title}</p>
-                    <p style={styles.missionDeadline}>
+                    <p style={styles.missionTitle} className="profile-mission-title">{mission.tasks.title}</p>
+                    <p style={styles.missionDeadline} className="profile-mission-meta">
                       <span style={{ fontWeight: '500' }}>กำหนดส่ง:</span>{' '}
                       {moment(mission.tasks.deadline).format('DD MMMM YYYY HH:mm')}
                     </p>

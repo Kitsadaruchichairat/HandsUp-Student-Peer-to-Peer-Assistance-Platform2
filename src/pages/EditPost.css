@@ -1,0 +1,144 @@
+/* EditPost Page Responsive Styles */
+@media (max-width: 768px) {
+  .editpost-container {
+    padding: 16px !important;
+  }
+  
+  .editpost-form-card {
+    padding: 20px !important;
+  }
+  
+  .editpost-form-title {
+    font-size: 24px !important;
+  }
+  
+  .editpost-input,
+  .editpost-textarea,
+  .editpost-select {
+    padding: 12px !important;
+    font-size: 16px !important; /* ป้องกัน zoom บน iOS */
+  }
+  
+  .editpost-row {
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+  
+  .editpost-urgency-container {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  
+  .editpost-urgency-button {
+    padding: 10px 16px !important;
+    font-size: 14px !important;
+  }
+  
+  .editpost-button-group {
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+  
+  .editpost-cancel-button,
+  .editpost-submit-button {
+    width: 100% !important;
+    padding: 12px !important;
+    font-size: 16px !important;
+  }
+  
+  .editpost-image-upload {
+    padding: 20px !important;
+  }
+  
+  .editpost-image-preview {
+    width: 100% !important;
+    height: 200px !important;
+  }
+  
+  .editpost-modal {
+    width: 95% !important;
+    padding: 20px !important;
+  }
+  
+  .editpost-modal-title {
+    font-size: 18px !important;
+  }
+  
+  .editpost-modal-message {
+    font-size: 14px !important;
+  }
+  
+  .editpost-modal-button {
+    padding: 12px 20px !important;
+    font-size: 14px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .editpost-container {
+    padding: 12px !important;
+  }
+  
+  .editpost-form-card {
+    padding: 16px !important;
+  }
+  
+  .editpost-form-title {
+    font-size: 20px !important;
+  }
+  
+  .editpost-input,
+  .editpost-textarea,
+  .editpost-select {
+    padding: 14px !important;
+    font-size: 16px !important;
+  }
+  
+  .editpost-urgency-button {
+    padding: 8px 12px !important;
+    font-size: 13px !important;
+  }
+  
+  .editpost-cancel-button,
+  .editpost-submit-button {
+    padding: 14px !important;
+    font-size: 16px !important;
+  }
+  
+  .editpost-image-upload {
+    padding: 16px !important;
+  }
+  
+  .editpost-image-preview {
+    height: 150px !important;
+  }
+  
+  .editpost-modal {
+    width: 98% !important;
+    padding: 16px !important;
+  }
+  
+  .editpost-modal-title {
+    font-size: 16px !important;
+  }
+  
+  .editpost-modal-message {
+    font-size: 13px !important;
+  }
+  
+  .editpost-modal-button {
+    padding: 10px 16px !important;
+    font-size: 13px !important;
+  }
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .editpost-container {
+    max-width: 800px !important;
+  }
+  
+  .editpost-row {
+    flex-direction: row !important;
+  }
+}

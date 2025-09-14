@@ -1,5 +1,5 @@
 import supabase from '../supabaseClient';
-
+import './Notifications.css';
 export const createExpiredTaskNotification = async ({
     taskId,
 }) => {

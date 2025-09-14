@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import supabase from '../supabaseClient';
 import { useNavigate } from 'react-router-dom';
 import logo from '../asset/logoweb.png';
+import './Login.css';
 
 // All styles are moved to the top of the file
 const styles = {
@@ -162,7 +163,7 @@ const Modal = ({ message, onClose, type = 'error' }) => {
   
   return (
     <div style={styles.modalOverlay} onClick={onClose}>
-      <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div style={styles.modal} className="login-modal" onClick={(e) => e.stopPropagation()}>
         <div style={styles.modalHeader}>
           <div style={{ 
             ...styles.modalIcon, 
@@ -170,12 +171,12 @@ const Modal = ({ message, onClose, type = 'error' }) => {
           }}>
             {isError ? '✗' : '✓'}
           </div>
-          <h3 style={styles.modalTitle}>
+          <h3 style={styles.modalTitle} className="login-modal-title">
             {isError ? 'เกิดข้อผิดพลาด' : 'สำเร็จ!'}
           </h3>
         </div>
-        <p style={styles.modalMessage}>{message}</p>
-        <button style={styles.modalButton} onClick={onClose}>
+        <p style={styles.modalMessage} className="login-modal-message">{message}</p>
+        <button style={styles.modalButton} className="login-modal-button" onClick={onClose}>
           ตกลง
         </button>
       </div>
@@ -243,11 +244,11 @@ export default function Login() {
 
   return (
     <>
-      <div style={styles.wrapper}>
-        <div style={styles.container}>
-          <img src={logo} alt="HandsUp Logo" style={styles.logo} />
-          <div style={styles.welcomeTitle}>เข้าสู่ระบบ</div>
-          <div style={styles.welcomeSubtitle}>เพื่อเข้าใช้งานระบบ HandsUp</div>
+      <div style={styles.wrapper} className="login-wrapper">
+        <div style={styles.container} className="login-container">
+          <img src={logo} alt="HandsUp Logo" style={styles.logo} className="login-logo" />
+          <div style={styles.welcomeTitle} className="login-welcome-title">เข้าสู่ระบบ</div>
+          <div style={styles.welcomeSubtitle} className="login-welcome-subtitle">เพื่อเข้าใช้งานระบบ HandsUp</div>
           <form onSubmit={handleLogin}>
             <input
               type="email"
@@ -255,6 +256,7 @@ export default function Login() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               style={styles.input}
+              className="login-input"
               required
             />
             <input
@@ -263,13 +265,14 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               style={styles.input}
+              className="login-input"
               required
             />
-            <button type="submit" style={styles.button} disabled={loading}>
+            <button type="submit" style={styles.button} className="login-button" disabled={loading}>
               {loading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
             </button>
           </form>
-          <a href="/register" style={styles.link}>
+          <a href="/register" style={styles.link} className="login-link">
             ยังไม่มีบัญชี? สมัครสมาชิกที่นี่
           </a>
         </div>

@@ -4,6 +4,7 @@ import supabase from '../supabaseClient';
 import { useNavigate, useLocation } from 'react-router-dom';
 import TaskDetailsModal from "../components/TaskDetailsModal";
 import { createExpiredTaskNotification } from './expiredTaskNotifications'; // ✅ แก้ไขพาธจาก ../ เป็น ./
+import './MyTasks.css';
 
 export default function MyTasks() {
     const [cancelStatus, setCancelStatus] = useState(null); // เพิ่ม state สำหรับการจัดการสถานะการยกเลิก
@@ -482,7 +483,7 @@ export default function MyTasks() {
             <>
                 <Navbar />
                 <div style={styles.page}>
-                    <div style={styles.container}>
+                    <div style={styles.container} className="mytasks-container">
                         <p style={{ textAlign: 'center', color: '#64748b' }}>กำลังโหลด...</p>
                     </div>
                 </div>
@@ -498,17 +499,18 @@ export default function MyTasks() {
             }} />
 
             <div style={styles.page}>
-                <div style={styles.container}>
-                    <h1 style={styles.title}>ภารกิจของฉัน</h1>
+                <div style={styles.container} className="mytasks-container">
+                    <h1 style={styles.title} className="mytasks-title">ภารกิจของฉัน</h1>
 
                     {/* แท็บเลือก */}
-                    <div style={styles.tabContainer}>
+                    <div style={styles.tabContainer} className="mytasks-tabs">
                         <button
                             style={{
                                 ...styles.tab,
                                 backgroundColor: activeTab === 'accepted' ? '#3b82f6' : 'transparent',
                                 color: activeTab === 'accepted' ? '#fff' : '#64748b'
                             }}
+                            className="mytasks-tab"
                             onClick={() => setActiveTab('accepted')}
                         >
                             ภารกิจที่รับ ({acceptedTasks.length})
@@ -519,6 +521,7 @@ export default function MyTasks() {
                                 backgroundColor: activeTab === 'created' ? '#3b82f6' : 'transparent',
                                 color: activeTab === 'created' ? '#fff' : '#64748b'
                             }}
+                            className="mytasks-tab"
                             onClick={() => setActiveTab('created')}
                         >
                             ภารกิจที่สร้าง ({createdTasks.length})
@@ -532,18 +535,19 @@ export default function MyTasks() {
                     {activeTab === 'accepted' ? (
                         <div style={styles.content}>
                             {acceptedTasks.length === 0 ? (
-                                <div style={styles.emptyState}>
+                                <div style={styles.emptyState} className="mytasks-empty">
                                     <span style={{ fontSize: '48px', marginBottom: '16px' }}>📋</span>
-                                    <p style={styles.emptyText}>คุณยังไม่ได้รับภารกิจใดๆ</p>
+                                    <p style={styles.emptyText} className="mytasks-empty-title">คุณยังไม่ได้รับภารกิจใดๆ</p>
                                     <button
                                         style={styles.emptyButton}
+                                        className="mytasks-empty-button"
                                         onClick={() => navigate('/home')}
                                     >
                                         เลือกภารกิจ
                                     </button>
                                 </div>
                             ) : (
-                                <div style={styles.grid}>
+                                <div style={styles.grid} className="mytasks-grid">
                                     {acceptedTasks.map(application => {
                                         const task = application.tasks;
                                         if (!task) return null;
@@ -553,21 +557,21 @@ export default function MyTasks() {
                                         const statusInfo = getStatusBadge(application.status);
 
                                         return (
-                                            <div key={application.id} style={styles.card}>
+                                            <div key={application.id} style={styles.card} className="mytasks-card">
                                                 {/* สถานะการสมัคร */}
                                                 <div style={styles.statusRow}>
                                                     <span style={{
                                                         ...styles.badge,
                                                         background: statusInfo.bg,
                                                         color: statusInfo.color
-                                                    }}>
+                                                    }} className="mytasks-status-badge">
                                                         {statusInfo.text}
                                                     </span>
                                                     <span style={{
                                                         ...styles.badge,
                                                         background: urgency === 'ด่วน' ? '#FEE2E2' : urgency === 'ปานกลาง' ? '#FEF3C7' : '#DCFCE7',
                                                         color: urgency === 'ด่วน' ? '#B91C1C' : urgency === 'ปานกลาง' ? '#92400E' : '#166534'
-                                                    }}>
+                                                    }} className="mytasks-urgency-badge">
                                                         {urgency}
                                                     </span>
                                                 </div>
@@ -577,12 +581,12 @@ export default function MyTasks() {
                                                     {images.length === 0 ? (
                                                         <div style={styles.imagePlaceholder}>🖼️</div>
                                                     ) : (
-                                                        <img src={images[0]} alt="" style={styles.image} />
+                                                        <img src={images[0]} alt="" style={styles.image} className="mytasks-card-image" />
                                                     )}
                                                 </div>
 
-                                                <h3 style={styles.cardTitle}>{task.title}</h3>
-                                                <p style={styles.cardDesc}>
+                                                <h3 style={styles.cardTitle} className="mytasks-card-title">{task.title}</h3>
+                                                <p style={styles.cardDesc} className="mytasks-card-description">
                                                     {task.description?.length > 100 ? task.description.slice(0, 100) + '…' : task.description}
                                                 </p>
 
@@ -591,7 +595,7 @@ export default function MyTasks() {
                                                     {task.faculty && <span style={styles.tag}>#{task.faculty}</span>}
                                                 </div>
 
-                                                <div style={styles.metaRow}>
+                                                <div style={styles.metaRow} className="mytasks-card-meta">
                                                     <div style={styles.metaItem}>
                                                         <span style={styles.metaDot} /> สิ้นสุด <strong>{formatDate(task.deadline)}</strong>
                                                     </div>
@@ -604,9 +608,10 @@ export default function MyTasks() {
                                                     รับเมื่อ: {formatDate(application.applied_at)}
                                                 </div>
 
-                                                <div style={styles.btnRow}>
+                                                <div style={styles.btnRow} className="mytasks-card-actions">
                                                     <button
                                                         style={styles.secondaryBtn}
+                                                        className="mytasks-card-button"
                                                         onClick={() => setTaskDetails(task)} // ✅ เปิด modal
                                                     >
                                                         ดูรายละเอียด
@@ -614,6 +619,7 @@ export default function MyTasks() {
                                                     {application.status === 'applied' && (
                                                         <button
                                                             style={styles.cancelBtn}
+                                                            className="mytasks-card-button"
                                                             onClick={() => handleCancelApplication(task.id, task.title)}
                                                         >
                                                             ยกเลิก
@@ -643,13 +649,13 @@ export default function MyTasks() {
                                     </button>
                                 </div>
                             ) : (
-                                <div style={styles.grid}>
+                                <div style={styles.grid} className="mytasks-grid">
                                     {createdTasks.map(task => {
                                         const images = toArray(task.image_urls);
                                         const urgency = (task.urgency || 'ไม่ด่วน').trim();
 
                                         return (
-                                            <div key={task.id} style={styles.card}>
+                                            <div key={task.id} style={styles.card} className="mytasks-card">
                                                 {/* แสดงจำนวนผู้รับสมัครจริง / จำนวนสูงสุด */}
                                                 <div style={styles.statusRow}>
                                                     <span style={{ ...styles.badge, background: '#E7F1FF', color: '#1D4ED8' }}>

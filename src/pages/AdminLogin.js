@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import supabase from '../supabaseClient';
 import logo from '../asset/logoweb.png';
 import { useNavigate } from 'react-router-dom';
+import './AdminLogin.css';
 
 const styles = {
   wrapper: {
@@ -134,11 +135,11 @@ export default function AdminLogin() {
   };
 
   return (
-    <div style={styles.wrapper}>
-      <div style={styles.container}>
-        <img src={logo} alt="Logo" style={styles.logo} />
-        <div style={styles.welcomeTitle}>เข้าสู่ระบบผู้ดูแล</div>
-        <div style={styles.welcomeSubtitle}>สำหรับผู้ดูแลระบบเท่านั้น</div>
+    <div style={styles.wrapper} className="adminlogin-wrapper">
+      <div style={styles.container} className="adminlogin-container">
+        <img src={logo} alt="Logo" style={styles.logo} className="adminlogin-logo" />
+        <div style={styles.welcomeTitle} className="adminlogin-welcome-title">เข้าสู่ระบบผู้ดูแล</div>
+        <div style={styles.welcomeSubtitle} className="adminlogin-welcome-subtitle">สำหรับผู้ดูแลระบบเท่านั้น</div>
         <form onSubmit={handleLogin}>
           <input
             type="text"
@@ -146,6 +147,7 @@ export default function AdminLogin() {
             value={username}
             onChange={e => setUsername(e.target.value)}
             style={styles.input}
+            className="adminlogin-input"
           />
           <input
             type="password"
@@ -153,8 +155,9 @@ export default function AdminLogin() {
             value={password}
             onChange={e => setPassword(e.target.value)}
             style={styles.input}
+            className="adminlogin-input"
           />
-          <button type="submit" style={styles.button} disabled={loading}>
+          <button type="submit" style={styles.button} className="adminlogin-button" disabled={loading}>
             {loading ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
           </button>
         </form>

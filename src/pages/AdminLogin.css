@@ -1,0 +1,124 @@
+/* AdminLogin Page Responsive Styles */
+@media (max-width: 768px) {
+  .adminlogin-wrapper {
+    padding: 16px !important;
+  }
+  
+  .adminlogin-container {
+    max-width: 100% !important;
+    padding: 140px 20px 30px !important;
+  }
+  
+  .adminlogin-logo {
+    width: 180px !important;
+  }
+  
+  .adminlogin-welcome-title {
+    font-size: 20px !important;
+  }
+  
+  .adminlogin-welcome-subtitle {
+    font-size: 14px !important;
+  }
+  
+  .adminlogin-title {
+    font-size: 18px !important;
+  }
+  
+  .adminlogin-input {
+    padding: 14px 12px !important;
+    font-size: 16px !important; /* ป้องกัน zoom บน iOS */
+  }
+  
+  .adminlogin-button {
+    padding: 14px !important;
+    font-size: 16px !important;
+  }
+  
+  .adminlogin-link {
+    font-size: 14px !important;
+  }
+  
+  .adminlogin-modal {
+    max-width: 90% !important;
+    padding: 20px !important;
+  }
+  
+  .adminlogin-modal-title {
+    font-size: 18px !important;
+  }
+  
+  .adminlogin-modal-message {
+    font-size: 14px !important;
+  }
+  
+  .adminlogin-modal-button {
+    padding: 12px 20px !important;
+    font-size: 14px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .adminlogin-wrapper {
+    padding: 12px !important;
+  }
+  
+  .adminlogin-container {
+    padding: 120px 16px 24px !important;
+  }
+  
+  .adminlogin-logo {
+    width: 160px !important;
+  }
+  
+  .adminlogin-welcome-title {
+    font-size: 18px !important;
+  }
+  
+  .adminlogin-welcome-subtitle {
+    font-size: 13px !important;
+  }
+  
+  .adminlogin-title {
+    font-size: 16px !important;
+  }
+  
+  .adminlogin-input {
+    padding: 16px 14px !important;
+    font-size: 16px !important;
+  }
+  
+  .adminlogin-button {
+    padding: 16px !important;
+    font-size: 18px !important;
+  }
+  
+  .adminlogin-link {
+    font-size: 15px !important;
+  }
+  
+  .adminlogin-modal {
+    width: 98% !important;
+    padding: 18px !important;
+  }
+  
+  .adminlogin-modal-title {
+    font-size: 16px !important;
+  }
+  
+  .adminlogin-modal-message {
+    font-size: 13px !important;
+  }
+  
+  .adminlogin-modal-button {
+    padding: 10px 16px !important;
+    font-size: 13px !important;
+  }
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .adminlogin-container {
+    max-width: 500px !important;
+  }
+}

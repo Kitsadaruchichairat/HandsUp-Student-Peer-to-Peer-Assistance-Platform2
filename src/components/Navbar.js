@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import logo from '../asset/logoweb.png'
 import supabase from '../supabaseClient'
+import './Navbar.css'
 
 export default function Navbar({ onLogout }) {
   const navigate = useNavigate();
@@ -12,6 +13,8 @@ export default function Navbar({ onLogout }) {
   const [showDropdown, setShowDropdown] = useState(false);
   const [loadingNotifications, setLoadingNotifications] = useState(false);
   const dropdownRef = useRef(null);
+  // เพิ่ม state สำหรับ mobile menu
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // ฟังก์ชันดึงจำนวนการแจ้งเตือน (เดิม)
   const fetchNotificationCount = async () => {
@@ -240,7 +243,8 @@ export default function Navbar({ onLogout }) {
     <div style={styles.navbar}>
       <img src={logo} alt="logo" style={styles.logo} />
 
-      <div style={styles.menu}>
+      {/* Desktop Menu */}
+      <div style={styles.menu} className="navbar-menu">
         <Link to="/home" style={styles.menuItem}>กระดานภารกิจ</Link>
         <Link to="/post-task" style={styles.menuItem}>โพสต์ภารกิจ</Link>
         <Link to="/my-tasks" style={styles.menuItem}>ภารกิจของฉัน</Link>
@@ -248,13 +252,15 @@ export default function Navbar({ onLogout }) {
         <Link to="/profile" style={styles.menuItem}>โปรไฟล์</Link>
       </div>
 
-      <div style={styles.right}>
-        <input type="text" placeholder="ค้นหา..." style={styles.search} />
+      {/* Desktop Right Section */}
+      <div style={styles.right} className="navbar-right">
+        <input type="text" placeholder="ค้นหา..." style={styles.search} className="navbar-search" />
 
         {/* ส่วนที่แก้ใหม่: กระดิ่งพร้อม Dropdown */}
         <div style={styles.notificationWrapper} ref={dropdownRef}>
           <button
             style={styles.bell}
+            className="navbar-bell"
             onClick={handleBellClick}
             title="การแจ้งเตือน"
           >
@@ -281,7 +287,7 @@ export default function Navbar({ onLogout }) {
                 )}
               </div>
 
-              <div style={styles.dropdownContent}>
+              <div className="navbar-dropdown-container">
                 {loadingNotifications ? (
                   <div style={styles.loadingState}>
                     <div style={styles.spinner}></div>
@@ -344,8 +350,62 @@ export default function Navbar({ onLogout }) {
           )}
         </div>
 
-        <button style={styles.logout} onClick={onLogout}>ออกจากระบบ</button>
+        <button style={styles.logout} className="navbar-logout" onClick={onLogout}>ออกจากระบบ</button>
       </div>
+
+      {/* Mobile Menu Button */}
+      <button 
+        style={styles.mobileMenuButton}
+        className="navbar-mobile-menu-button"
+        onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+      >
+        ☰
+      </button>
+
+      {/* Mobile Menu */}
+      {isMobileMenuOpen && (
+        <div style={styles.mobileMenu} className="navbar-mobile-menu">
+          <div style={styles.mobileMenuContent}>
+            <input type="text" placeholder="ค้นหา..." style={styles.mobileSearch} />
+            
+            <Link to="/home" style={styles.mobileMenuItem} className="navbar-mobile-menu-item" onClick={() => setIsMobileMenuOpen(false)}>
+              กระดานภารกิจ
+            </Link>
+            <Link to="/post-task" style={styles.mobileMenuItem} className="navbar-mobile-menu-item" onClick={() => setIsMobileMenuOpen(false)}>
+              โพสต์ภารกิจ
+            </Link>
+            <Link to="/my-tasks" style={styles.mobileMenuItem} className="navbar-mobile-menu-item" onClick={() => setIsMobileMenuOpen(false)}>
+              ภารกิจของฉัน
+            </Link>
+            <Link to="/rewards" style={styles.mobileMenuItem} className="navbar-mobile-menu-item" onClick={() => setIsMobileMenuOpen(false)}>
+              แต้ม & รางวัล
+            </Link>
+            <Link to="/profile" style={styles.mobileMenuItem} className="navbar-mobile-menu-item" onClick={() => setIsMobileMenuOpen(false)}>
+              โปรไฟล์
+            </Link>
+            
+            <div style={styles.mobileNotificationSection}>
+              <button
+                style={styles.mobileBell}
+                className="navbar-mobile-bell"
+                onClick={handleBellClick}
+                title="การแจ้งเตือน"
+              >
+                🔔 การแจ้งเตือน
+                {notificationCount > 0 && (
+                  <span style={styles.mobileNotificationBadge}>
+                    {notificationCount > 99 ? '99+' : notificationCount}
+                  </span>
+                )}
+              </button>
+            </div>
+            
+            <button style={styles.mobileLogout} onClick={onLogout}>
+              ออกจากระบบ
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -590,5 +650,96 @@ const styles = {
     fontSize: '14px',
     cursor: 'pointer',
     transition: 'background-color 0.2s ease'
+  },
+  // Mobile Menu Styles
+  mobileMenuButton: {
+    display: 'none',
+    background: 'transparent',
+    border: 'none',
+    color: '#fff',
+    fontSize: '24px',
+    cursor: 'pointer',
+    padding: '8px',
+    borderRadius: '4px',
+    transition: 'background-color 0.2s ease'
+  },
+  mobileMenu: {
+    position: 'fixed',
+    top: '60px',
+    left: 0,
+    right: 0,
+    backgroundColor: '#0076bf',
+    zIndex: 1000,
+    boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
+  },
+  mobileMenuContent: {
+    padding: '20px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '12px'
+  },
+  mobileSearch: {
+    width: '100%',
+    padding: '10px 12px',
+    borderRadius: '8px',
+    border: '1px solid #e2e8f0',
+    fontSize: '14px',
+    outline: 'none',
+    marginBottom: '8px'
+  },
+  mobileMenuItem: {
+    color: '#fff',
+    textDecoration: 'none',
+    padding: '12px 16px',
+    borderRadius: '8px',
+    fontSize: '16px',
+    fontWeight: '500',
+    transition: 'background-color 0.2s ease',
+    display: 'block'
+  },
+  mobileNotificationSection: {
+    margin: '8px 0',
+    padding: '8px 0',
+    borderTop: '1px solid rgba(255,255,255,0.2)',
+    borderBottom: '1px solid rgba(255,255,255,0.2)'
+  },
+  mobileBell: {
+    background: 'transparent',
+    border: 'none',
+    color: '#fff',
+    fontSize: '16px',
+    cursor: 'pointer',
+    padding: '12px 16px',
+    borderRadius: '8px',
+    width: '100%',
+    textAlign: 'left',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    transition: 'background-color 0.2s ease'
+  },
+  mobileNotificationBadge: {
+    backgroundColor: '#EF4444',
+    color: '#ffffff',
+    fontSize: '12px',
+    fontWeight: '700',
+    padding: '2px 8px',
+    borderRadius: '12px',
+    minWidth: '20px',
+    height: '20px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  mobileLogout: {
+    background: '#EF4444',
+    border: 'none',
+    color: '#fff',
+    padding: '12px 16px',
+    borderRadius: '8px',
+    fontSize: '16px',
+    cursor: 'pointer',
+    fontWeight: '500',
+    marginTop: '8px'
   },
 }

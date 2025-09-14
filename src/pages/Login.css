@@ -1,0 +1,110 @@
+/* Login Page Responsive Styles */
+@media (max-width: 768px) {
+  .login-wrapper {
+    padding: 16px !important;
+  }
+  
+  .login-container {
+    max-width: 100% !important;
+    padding: 120px 20px 30px !important;
+  }
+  
+  .login-logo {
+    width: 180px !important;
+  }
+  
+  .login-welcome-title {
+    font-size: 20px !important;
+  }
+  
+  .login-welcome-subtitle {
+    font-size: 14px !important;
+  }
+  
+  .login-title {
+    font-size: 18px !important;
+  }
+  
+  .login-input {
+    padding: 14px 12px !important;
+    font-size: 16px !important; /* ป้องกัน zoom บน iOS */
+  }
+  
+  .login-button {
+    padding: 14px !important;
+    font-size: 16px !important;
+  }
+  
+  .login-link {
+    font-size: 14px !important;
+  }
+  
+  .login-modal {
+    max-width: 90% !important;
+    padding: 20px !important;
+  }
+  
+  .login-modal-title {
+    font-size: 18px !important;
+  }
+  
+  .login-modal-message {
+    font-size: 14px !important;
+  }
+  
+  .login-modal-button {
+    padding: 12px 20px !important;
+    font-size: 14px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .login-wrapper {
+    padding: 12px !important;
+  }
+  
+  .login-container {
+    padding: 100px 16px 24px !important;
+  }
+  
+  .login-logo {
+    width: 160px !important;
+  }
+  
+  .login-welcome-title {
+    font-size: 18px !important;
+  }
+  
+  .login-welcome-subtitle {
+    font-size: 13px !important;
+  }
+  
+  .login-title {
+    font-size: 16px !important;
+  }
+  
+  .login-input {
+    padding: 16px 14px !important;
+    font-size: 16px !important;
+  }
+  
+  .login-button {
+    padding: 16px !important;
+    font-size: 18px !important;
+  }
+  
+  .login-link {
+    font-size: 15px !important;
+  }
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .login-container {
+    max-width: 450px !important;
+  }
+  
+  .login-logo {
+    width: 200px !important;
+  }
+}

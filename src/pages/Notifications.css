@@ -1,0 +1,140 @@
+/* Notifications Page Responsive Styles */
+@media (max-width: 768px) {
+  .notifications-container {
+    padding: 16px !important;
+  }
+  
+  .notifications-header {
+    text-align: center !important;
+    margin-bottom: 20px !important;
+  }
+  
+  .notifications-title {
+    font-size: 24px !important;
+  }
+  
+  .notifications-subtitle {
+    font-size: 14px !important;
+  }
+  
+  .notifications-list {
+    gap: 12px !important;
+  }
+  
+  .notifications-item {
+    padding: 12px !important;
+  }
+  
+  .notifications-item-icon {
+    width: 40px !important;
+    height: 40px !important;
+    font-size: 16px !important;
+  }
+  
+  .notifications-item-content {
+    margin-left: 12px !important;
+  }
+  
+  .notifications-item-message {
+    font-size: 14px !important;
+  }
+  
+  .notifications-item-time {
+    font-size: 12px !important;
+  }
+  
+  .notifications-item-status {
+    font-size: 10px !important;
+    padding: 4px 8px !important;
+  }
+  
+  .notifications-empty {
+    padding: 40px 20px !important;
+  }
+  
+  .notifications-empty-title {
+    font-size: 18px !important;
+  }
+  
+  .notifications-empty-description {
+    font-size: 14px !important;
+  }
+  
+  .notifications-clear-button {
+    padding: 12px 24px !important;
+    font-size: 14px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .notifications-container {
+    padding: 12px !important;
+  }
+  
+  .notifications-header {
+    margin-bottom: 16px !important;
+  }
+  
+  .notifications-title {
+    font-size: 20px !important;
+  }
+  
+  .notifications-subtitle {
+    font-size: 13px !important;
+  }
+  
+  .notifications-list {
+    gap: 10px !important;
+  }
+  
+  .notifications-item {
+    padding: 10px !important;
+  }
+  
+  .notifications-item-icon {
+    width: 35px !important;
+    height: 35px !important;
+    font-size: 14px !important;
+  }
+  
+  .notifications-item-content {
+    margin-left: 10px !important;
+  }
+  
+  .notifications-item-message {
+    font-size: 13px !important;
+  }
+  
+  .notifications-item-time {
+    font-size: 11px !important;
+  }
+  
+  .notifications-item-status {
+    font-size: 9px !important;
+    padding: 3px 6px !important;
+  }
+  
+  .notifications-empty {
+    padding: 30px 16px !important;
+  }
+  
+  .notifications-empty-title {
+    font-size: 16px !important;
+  }
+  
+  .notifications-empty-description {
+    font-size: 13px !important;
+  }
+  
+  .notifications-clear-button {
+    padding: 10px 20px !important;
+    font-size: 13px !important;
+  }
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .notifications-container {
+    max-width: 800px !important;
+  }
+}

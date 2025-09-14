@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import supabase from '../supabaseClient';
 import { FaUsers, FaGift, FaChartBar } from 'react-icons/fa'; // แก้ไข: ลบ FaUserShield ออก
+import './AdminHome.css';
 
 const styles = {
   container: {
@@ -86,18 +87,18 @@ export default function AdminHome() {
   ];
 
   return (
-    <div style={styles.container}>
-      <div style={styles.dashboardTitle}>Dashboard</div>
-      <div style={styles.dashboardSubtitle}>ภาพรวมระบบ HandsUp</div>
+    <div style={styles.container} className="adminhome-container">
+      <div style={styles.dashboardTitle} className="adminhome-dashboard-title">Dashboard</div>
+      <div style={styles.dashboardSubtitle} className="adminhome-dashboard-subtitle">ภาพรวมระบบ HandsUp</div>
       {loading ? (
         <div style={{ textAlign: 'center', padding: '50px' }}>กำลังโหลดข้อมูล...</div>
       ) : (
-        <div style={styles.cardGrid}>
+        <div style={styles.cardGrid} className="adminhome-card-grid">
           {dashboardCards.map(card => (
-            <div key={card.title} style={styles.card}>
-              <div style={{ marginBottom: 8 }}>{card.icon}</div>
-              <div style={styles.cardTitle}>{card.title}</div>
-              <div style={styles.cardValue}>{card.value}</div>
+            <div key={card.title} style={styles.card} className="adminhome-card">
+              <div style={{ marginBottom: 8 }} className="adminhome-card-icon">{card.icon}</div>
+              <div style={styles.cardTitle} className="adminhome-card-title">{card.title}</div>
+              <div style={styles.cardValue} className="adminhome-card-value">{card.value}</div>
             </div>
           ))}
         </div>

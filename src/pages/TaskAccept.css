@@ -1,0 +1,137 @@
+/* TaskAccept Page Responsive Styles */
+@media (max-width: 768px) {
+  .taskaccept-container {
+    padding: 16px !important;
+  }
+  
+  .taskaccept-detail-card {
+    padding: 20px !important;
+  }
+  
+  .taskaccept-title {
+    font-size: 24px !important;
+  }
+  
+  .taskaccept-info-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+  
+  .taskaccept-image-grid {
+    grid-template-columns: 1fr !important;
+  }
+  
+  .taskaccept-detail-image {
+    height: 150px !important;
+  }
+  
+  .taskaccept-accept-button {
+    width: 100% !important;
+    padding: 14px 24px !important;
+    font-size: 16px !important;
+  }
+  
+  .taskaccept-modal {
+    width: 95% !important;
+    padding: 24px !important;
+    min-height: 200px !important;
+    height: auto !important;
+  }
+  
+  .taskaccept-modal-title {
+    font-size: 20px !important;
+  }
+  
+  .taskaccept-modal-message {
+    font-size: 14px !important;
+  }
+  
+  .taskaccept-modal-buttons {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  
+  .taskaccept-cancel-button,
+  .taskaccept-confirm-button {
+    width: 100% !important;
+    padding: 12px 20px !important;
+  }
+  
+  .taskaccept-back-button {
+    width: 100% !important;
+    text-align: center !important;
+    margin-bottom: 16px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .taskaccept-container {
+    padding: 12px !important;
+  }
+  
+  .taskaccept-detail-card {
+    padding: 16px !important;
+  }
+  
+  .taskaccept-title {
+    font-size: 20px !important;
+  }
+  
+  .taskaccept-section-title {
+    font-size: 16px !important;
+  }
+  
+  .taskaccept-description {
+    font-size: 14px !important;
+  }
+  
+  .taskaccept-info-item {
+    padding: 8px 0 !important;
+  }
+  
+  .taskaccept-info-label {
+    font-size: 11px !important;
+  }
+  
+  .taskaccept-info-value {
+    font-size: 13px !important;
+  }
+  
+  .taskaccept-point-value {
+    font-size: 16px !important;
+  }
+  
+  .taskaccept-modal {
+    width: 98% !important;
+    padding: 20px !important;
+  }
+  
+  .taskaccept-modal-icon {
+    width: 50px !important;
+    height: 50px !important;
+    font-size: 20px !important;
+  }
+  
+  .taskaccept-modal-title {
+    font-size: 18px !important;
+  }
+  
+  .taskaccept-modal-message {
+    font-size: 13px !important;
+  }
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .taskaccept-container {
+    max-width: 700px !important;
+  }
+  
+  .taskaccept-info-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  
+  .taskaccept-image-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}

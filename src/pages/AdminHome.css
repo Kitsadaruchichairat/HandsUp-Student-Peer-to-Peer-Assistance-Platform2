@@ -1,0 +1,80 @@
+/* AdminHome Page Responsive Styles */
+@media (max-width: 768px) {
+  .adminhome-container {
+    padding: 16px !important;
+  }
+  
+  .adminhome-dashboard-title {
+    font-size: 20px !important;
+  }
+  
+  .adminhome-dashboard-subtitle {
+    font-size: 14px !important;
+  }
+  
+  .adminhome-card-grid {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+  
+  .adminhome-card {
+    padding: 16px !important;
+  }
+  
+  .adminhome-card-title {
+    font-size: 14px !important;
+  }
+  
+  .adminhome-card-value {
+    font-size: 20px !important;
+  }
+  
+  .adminhome-card-icon {
+    font-size: 20px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .adminhome-container {
+    padding: 12px !important;
+  }
+  
+  .adminhome-dashboard-title {
+    font-size: 18px !important;
+  }
+  
+  .adminhome-dashboard-subtitle {
+    font-size: 13px !important;
+  }
+  
+  .adminhome-card-grid {
+    gap: 12px !important;
+  }
+  
+  .adminhome-card {
+    padding: 14px !important;
+  }
+  
+  .adminhome-card-title {
+    font-size: 13px !important;
+  }
+  
+  .adminhome-card-value {
+    font-size: 18px !important;
+  }
+  
+  .adminhome-card-icon {
+    font-size: 18px !important;
+  }
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .adminhome-container {
+    max-width: 1000px !important;
+  }
+  
+  .adminhome-card-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}

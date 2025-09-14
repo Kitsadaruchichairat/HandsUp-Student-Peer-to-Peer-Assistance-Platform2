@@ -1,0 +1,138 @@
+/* Chats Page Responsive Styles */
+@media (max-width: 768px) {
+  .chats-container {
+    padding: 16px !important;
+  }
+  
+  .chats-header {
+    text-align: center !important;
+    margin-bottom: 20px !important;
+  }
+  
+  .chats-title {
+    font-size: 24px !important;
+  }
+  
+  .chats-subtitle {
+    font-size: 14px !important;
+  }
+  
+  .chats-list {
+    gap: 12px !important;
+  }
+  
+  .chats-item {
+    padding: 12px !important;
+  }
+  
+  .chats-item-avatar {
+    width: 40px !important;
+    height: 40px !important;
+    font-size: 16px !important;
+  }
+  
+  .chats-item-content {
+    margin-left: 12px !important;
+  }
+  
+  .chats-item-name {
+    font-size: 14px !important;
+  }
+  
+  .chats-item-message {
+    font-size: 12px !important;
+  }
+  
+  .chats-item-time {
+    font-size: 10px !important;
+  }
+  
+  .chats-empty {
+    padding: 40px 20px !important;
+  }
+  
+  .chats-empty-title {
+    font-size: 18px !important;
+  }
+  
+  .chats-empty-description {
+    font-size: 14px !important;
+  }
+  
+  .chats-empty-button {
+    padding: 12px 24px !important;
+    font-size: 14px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .chats-container {
+    padding: 12px !important;
+  }
+  
+  .chats-header {
+    margin-bottom: 16px !important;
+  }
+  
+  .chats-title {
+    font-size: 20px !important;
+  }
+  
+  .chats-subtitle {
+    font-size: 13px !important;
+  }
+  
+  .chats-list {
+    gap: 10px !important;
+  }
+  
+  .chats-item {
+    padding: 10px !important;
+  }
+  
+  .chats-item-avatar {
+    width: 35px !important;
+    height: 35px !important;
+    font-size: 14px !important;
+  }
+  
+  .chats-item-content {
+    margin-left: 10px !important;
+  }
+  
+  .chats-item-name {
+    font-size: 13px !important;
+  }
+  
+  .chats-item-message {
+    font-size: 11px !important;
+  }
+  
+  .chats-item-time {
+    font-size: 9px !important;
+  }
+  
+  .chats-empty {
+    padding: 30px 16px !important;
+  }
+  
+  .chats-empty-title {
+    font-size: 16px !important;
+  }
+  
+  .chats-empty-description {
+    font-size: 13px !important;
+  }
+  
+  .chats-empty-button {
+    padding: 10px 20px !important;
+    font-size: 13px !important;
+  }
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .chats-container {
+    max-width: 800px !important;
+  }
+}

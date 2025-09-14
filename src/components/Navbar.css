@@ -1,0 +1,97 @@
+/* Navbar Responsive Styles */
+@media (max-width: 768px) {
+  .navbar-menu {
+    display: none !important;
+  }
+  
+  .navbar-right {
+    display: none !important;
+  }
+  
+  .navbar-mobile-menu-button {
+    display: block !important;
+  }
+  
+  .navbar-search {
+    display: none !important;
+  }
+  /* Style สำหรับ Dropdown การแจ้งเตือนบนหน้าจอคอมพิวเตอร์ */
+.navbar-dropdown-container {
+    position: absolute;
+    right: 20px;
+    top: 60px;
+    background-color: #fff;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    min-width: 300px;
+    max-height: 400px;
+    overflow-y: auto;
+    z-index: 1000;
+    padding: 12px;
+  }
+  
+  /* Style สำหรับรายการแจ้งเตือน */
+  .navbar-notification-item {
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    border-bottom: 1px solid #e2e8f0;
+    transition: background-color 0.2s ease;
+    cursor: pointer;
+  }
+  
+  .navbar-notification-item:hover {
+    background-color: #f1f5f9;
+  }
+  
+  .notification-title {
+    font-weight: 600;
+    color: #333;
+    margin-bottom: 4px;
+  }
+  
+  .notification-message {
+    font-size: 14px;
+    color: #666;
+  }
+  
+  /* Style สำหรับ Dropdown บนหน้าจอเล็กกว่า 768px */
+  @media (max-width: 768px) {
+    .navbar-dropdown-container {
+      position: fixed; /* ให้ Dropdown อยู่ในตำแหน่งคงที่บนหน้าจอ */
+      top: 0; /* เริ่มจากขอบบนสุด */
+      right: 0;
+      width: 100%; /* ให้มีความกว้างเต็มหน้าจอ */
+      height: 100vh; /* ให้มีความสูงเต็มหน้าจอ */
+      border-radius: 0;
+      box-shadow: none;
+      padding-top: 60px; /* เพิ่มระยะห่างจากด้านบน เพื่อให้ไม่ทับ Navbar */
+    }
+  }
+  .navbar-bell {
+    display: none !important;
+  }
+  
+  .navbar-logout {
+    display: none !important;
+  }
+}
+
+@media (min-width: 769px) {
+  .navbar-mobile-menu-button {
+    display: none !important;
+  }
+  
+  .navbar-mobile-menu {
+    display: none !important;
+  }
+}
+
+/* Mobile menu hover effects */
+.navbar-mobile-menu-item:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+.navbar-mobile-bell:hover {
+  background-color: rgba(255, 255, 255, 0.1) !important;
+}

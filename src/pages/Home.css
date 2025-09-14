@@ -1,0 +1,113 @@
+/* Home Page Responsive Styles */
+@media (max-width: 768px) {
+  .home-container {
+    padding: 16px !important;
+  }
+  
+  .home-title {
+    font-size: 24px !important;
+    text-align: center !important;
+  }
+  
+  .home-filter-bar {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  
+  .home-search-input {
+    flex: none !important;
+    width: 100% !important;
+  }
+  
+  .home-dropdown {
+    flex: none !important;
+    width: 100% !important;
+  }
+  
+  .home-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+  
+  .home-card {
+    padding: 12px !important;
+  }
+  
+  .home-card-title {
+    font-size: 14px !important;
+  }
+  
+  .home-card-desc {
+    font-size: 12px !important;
+  }
+  
+  .home-btn-row {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  
+  .home-secondary-btn,
+  .home-primary-btn {
+    flex: none !important;
+    width: 100% !important;
+  }
+  
+  .home-chat-button {
+    width: 50px !important;
+    height: 50px !important;
+    bottom: 15px !important;
+    right: 15px !important;
+    font-size: 18px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .home-container {
+    padding: 12px !important;
+  }
+  
+  .home-title {
+    font-size: 20px !important;
+  }
+  
+  .home-card {
+    padding: 10px !important;
+  }
+  
+  .home-status-row {
+    flex-direction: column !important;
+    gap: 4px !important;
+    align-items: flex-start !important;
+  }
+  
+  .home-badge {
+    font-size: 10px !important;
+    padding: 2px 6px !important;
+  }
+  
+  .home-meta-row {
+    flex-direction: column !important;
+    gap: 4px !important;
+  }
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .home-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  
+  .home-filter-bar {
+    flex-wrap: wrap !important;
+  }
+  
+  .home-search-input {
+    flex: 2 !important;
+    min-width: 200px !important;
+  }
+  
+  .home-dropdown {
+    flex: 1 !important;
+    min-width: 150px !important;
+  }
+}

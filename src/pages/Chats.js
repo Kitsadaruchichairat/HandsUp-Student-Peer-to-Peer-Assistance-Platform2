@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import Navbar from "../components/Navbar";
 import { useNavigate } from "react-router-dom";
 import supabase from "../supabaseClient";
+import './Chats.css';
 
 export default function Chats() {
   const navigate = useNavigate();
@@ -92,26 +93,50 @@ export default function Chats() {
   return (
     <>
       <Navbar />
-      <div style={styles.container}>
-        <h2 style={styles.title}>แชทของคุณ</h2>
+      <div style={styles.container} className="chats-container">
+        <div className="chats-header">
+          <h2 style={styles.title} className="chats-title">แชทของคุณ</h2>
+          <p className="chats-subtitle">จัดการการสนทนากับผู้ใช้คนอื่น</p>
+        </div>
 
         {chatUsers.length === 0 ? (
-          <div style={styles.empty}>
-            <p>ยังไม่มีข้อความ</p>
+          <div style={styles.empty} className="chats-empty">
+            <span style={{ fontSize: '48px', marginBottom: '16px' }}>💬</span>
+            <p className="chats-empty-title">ยังไม่มีข้อความ</p>
+            <p className="chats-empty-description">เริ่มต้นการสนทนาโดยรับภารกิจจากผู้ใช้คนอื่น</p>
+            <button 
+              className="chats-empty-button"
+              onClick={() => navigate('/home')}
+              style={{
+                background: '#3b82f6',
+                color: 'white',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '12px 24px',
+                cursor: 'pointer',
+                marginTop: '16px'
+              }}
+            >
+              ดูภารกิจ
+            </button>
           </div>
         ) : (
-          <div style={styles.list}>
+          <div style={styles.list} className="chats-list">
             {chatUsers.map((chat) => (
               <div
                 key={chat.id}
                 style={styles.chatItem}
+                className="chats-item"
                 onClick={() => navigate(`/chats/${chat.id}`)}
               >
-                <div>
-                  <p style={styles.chatName}>ผู้ใช้ {chat.id}</p>
-                  <p style={styles.lastMsg}>{chat.lastMessage}</p>
+                <div style={styles.chatAvatar} className="chats-item-avatar">
+                  👤
                 </div>
-                <span style={styles.lastTime}>
+                <div className="chats-item-content">
+                  <p style={styles.chatName} className="chats-item-name">ผู้ใช้ {chat.id}</p>
+                  <p style={styles.lastMsg} className="chats-item-message">{chat.lastMessage}</p>
+                </div>
+                <span style={styles.lastTime} className="chats-item-time">
                   {new Date(chat.lastMessageAt).toLocaleString("th-TH")}
                 </span>
               </div>

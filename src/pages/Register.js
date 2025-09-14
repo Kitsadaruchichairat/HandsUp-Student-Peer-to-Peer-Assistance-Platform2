@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import supabase from '../supabaseClient';
 import { useNavigate } from 'react-router-dom';
+import './Register.css';
 
 const styles = {
   wrapper: {
@@ -188,20 +189,20 @@ const Modal = ({ message, onClose, type = 'error' }) => {
   
   return (
     <div style={styles.modalOverlay} onClick={onClose}>
-      <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div style={styles.modal} className="register-modal" onClick={(e) => e.stopPropagation()}>
         <div style={styles.modalHeader}>
           <div style={{ 
             ...styles.modalIcon, 
             backgroundColor: isError ? '#ef4444' : '#10b981' 
-          }}>
+          }} className="register-modal-icon">
             {isError ? '✗' : '✓'}
           </div>
-          <h3 style={styles.modalTitle}>
+          <h3 style={styles.modalTitle} className="register-modal-title">
             {isError ? 'เกิดข้อผิดพลาด' : 'สำเร็จ!'}
           </h3>
         </div>
-        <p style={styles.modalMessage}>{message}</p>
-        <button style={styles.modalButton} onClick={onClose}>
+        <p style={styles.modalMessage} className="register-modal-message">{message}</p>
+        <button style={styles.modalButton} className="register-modal-button" onClick={onClose}>
           ตกลง
         </button>
       </div>
@@ -364,10 +365,10 @@ export default function Register() {
 
   return (
     <>
-      <div style={styles.wrapper}>
-        <div style={styles.container}>
-          <h2 style={styles.title}>สมัครสมาชิก</h2>
-          <p style={styles.subtitle}>สร้างบัญชีใหม่เพื่อเข้าใช้งานระบบ HandsUp</p>
+      <div style={styles.wrapper} className="register-wrapper">
+        <div style={styles.container} className="register-container">
+          <h2 style={styles.title} className="register-title">สมัครสมาชิก</h2>
+          <p style={styles.subtitle} className="register-subtitle">สร้างบัญชีใหม่เพื่อเข้าใช้งานระบบ HandsUp</p>
 
           <form onSubmit={handleRegister}>
             <div style={styles.inputGroup}>
@@ -378,6 +379,7 @@ export default function Register() {
                 value={formData.username}
                 onChange={handleChange}
                 style={styles.input}
+                className="register-input"
                 disabled={loading}
                 required
               />
@@ -392,6 +394,7 @@ export default function Register() {
                 value={formData.email}
                 onChange={handleChange}
                 style={styles.input}
+                className="register-input"
                 disabled={loading}
                 required
               />
@@ -406,13 +409,14 @@ export default function Register() {
                 value={formData.password}
                 onChange={handleChange}
                 style={styles.input}
+                className="register-input"
                 disabled={loading}
                 required
                 minLength={6}
               />
             </div>
 
-            <div style={styles.row}>
+            <div style={styles.row} className="register-row">
               <div style={styles.inputGroup}>
                 <label style={styles.label}>ชื่อ *</label>
                 <input
@@ -421,6 +425,7 @@ export default function Register() {
                   value={formData.firstName}
                   onChange={handleChange}
                   style={styles.input}
+                  className="register-input"
                   disabled={loading}
                   required
                 />
@@ -434,6 +439,7 @@ export default function Register() {
                   value={formData.lastName}
                   onChange={handleChange}
                   style={styles.input}
+                  className="register-input"
                   disabled={loading}
                   required
                 />
@@ -447,6 +453,7 @@ export default function Register() {
                 value={formData.faculty}
                 onChange={handleChange}
                 style={styles.select}
+                className="register-select"
                 disabled={loading}
                 required
               >
@@ -469,6 +476,7 @@ export default function Register() {
                 ...styles.button,
                 ...(loading || !isFormValid() ? styles.buttonDisabled : {})
               }}
+              className="register-button"
               disabled={loading || !isFormValid()}
             >
               {loading && <span style={styles.spinner}></span>}
@@ -481,6 +489,7 @@ export default function Register() {
               ...styles.link,
               ...(loading ? styles.linkDisabled : {})
             }}
+            className="register-link"
             onClick={loading ? null : () => navigate('/')}
           >
             มีบัญชีแล้ว? เข้าสู่ระบบที่นี่

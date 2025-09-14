@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
+import './Notifications.css';
 
 export default function Notifications() {
     const navigate = useNavigate();
@@ -170,7 +171,7 @@ export default function Notifications() {
             <>
                 <Navbar />
                 <div style={styles.page}>
-                    <div style={styles.container}>
+                    <div style={styles.container} className="notifications-container">
                         <div style={styles.loadingState}>
                             <div style={styles.spinner}></div>
                             <p>กำลังโหลดการแจ้งเตือน...</p>
@@ -185,12 +186,14 @@ export default function Notifications() {
         <>
             <Navbar />
             <div style={styles.page}>
-                <div style={styles.container}>
-                    <div style={styles.header}>
-                        <h1 style={styles.title}>การแจ้งเตือน</h1>
+                <div style={styles.container} className="notifications-container">
+                    <div style={styles.header} className="notifications-header">
+                        <h1 style={styles.title} className="notifications-title">การแจ้งเตือน</h1>
+                        <p className="notifications-subtitle">จัดการการแจ้งเตือนทั้งหมดของคุณ</p>
                         {notifications.some(n => !n.is_read) && (
                             <button 
                                 style={styles.markAllButton}
+                                className="notifications-clear-button"
                                 onClick={markAllAsRead}
                             >
                                 ทำเครื่องหมายทั้งหมดว่าอ่านแล้ว
@@ -198,12 +201,12 @@ export default function Notifications() {
                         )}
                     </div>
 
-                    <div style={styles.notificationsList}>
+                    <div style={styles.notificationsList} className="notifications-list">
                         {notifications.length === 0 ? (
-                            <div style={styles.emptyState}>
+                            <div style={styles.emptyState} className="notifications-empty">
                                 <div style={styles.emptyIcon}>🔔</div>
-                                <h3 style={styles.emptyTitle}>ไม่มีการแจ้งเตือน</h3>
-                                <p style={styles.emptyText}>
+                                <h3 style={styles.emptyTitle} className="notifications-empty-title">ไม่มีการแจ้งเตือน</h3>
+                                <p style={styles.emptyText} className="notifications-empty-description">
                                     คุณยังไม่มีการแจ้งเตือนใดๆ
                                 </p>
                             </div>
@@ -215,29 +218,30 @@ export default function Notifications() {
                                         ...styles.notificationItem,
                                         backgroundColor: notification.is_read ? '#ffffff' : '#f0f9ff'
                                     }}
+                                    className="notifications-item"
                                     onClick={() => handleNotificationClick(notification)}
                                 >
-                                    <div style={styles.notifIcon}>
+                                    <div style={styles.notifIcon} className="notifications-item-icon">
                                         {getNotificationIcon(notification.type)}
                                     </div>
-                                    <div style={styles.notifContent}>
+                                    <div style={styles.notifContent} className="notifications-item-content">
                                         <div style={styles.notifHeader}>
-                                            <h4 style={styles.notifTitle}>
+                                            <h4 style={styles.notifTitle} className="notifications-item-message">
                                                 {notification.title}
                                             </h4>
                                             {!notification.is_read && (
                                                 <div style={styles.unreadDot}></div>
                                             )}
                                         </div>
-                                        <p style={styles.notifMessage}>
+                                        <p style={styles.notifMessage} className="notifications-item-message">
                                             {notification.message}
                                         </p>
                                         <div style={styles.notifFooter}>
-                                            <span style={styles.notifTime}>
+                                            <span style={styles.notifTime} className="notifications-item-time">
                                                 {formatTime(notification.created_at)}
                                             </span>
                                             {!notification.is_read && (
-                                                <span style={styles.unreadLabel}>
+                                                <span style={styles.unreadLabel} className="notifications-item-status">
                                                     ยังไม่อ่าน
                                                 </span>
                                             )}

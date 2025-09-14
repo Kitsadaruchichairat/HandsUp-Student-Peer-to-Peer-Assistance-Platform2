@@ -1,0 +1,132 @@
+/* AdminReport Page Responsive Styles */
+@media (max-width: 768px) {
+  .adminreport-container {
+    padding: 16px !important;
+  }
+  
+  .adminreport-header {
+    margin-bottom: 20px !important;
+  }
+  
+  .adminreport-title {
+    font-size: 24px !important;
+  }
+  
+  .adminreport-search {
+    width: 100% !important;
+    padding: 12px !important;
+    font-size: 16px !important; /* ป้องกัน zoom บน iOS */
+  }
+  
+  .adminreport-table {
+    overflow-x: auto !important;
+  }
+  
+  .adminreport-table table {
+    min-width: 600px !important;
+  }
+  
+  .adminreport-table th,
+  .adminreport-table td {
+    padding: 8px 4px !important;
+    font-size: 12px !important;
+  }
+  
+  .adminreport-status {
+    font-size: 10px !important;
+    padding: 4px 8px !important;
+  }
+  
+  .adminreport-actions {
+    flex-direction: column !important;
+    gap: 4px !important;
+  }
+  
+  .adminreport-button {
+    padding: 6px 10px !important;
+    font-size: 11px !important;
+  }
+  
+  .adminreport-modal {
+    width: 95% !important;
+    padding: 20px !important;
+  }
+  
+  .adminreport-modal-title {
+    font-size: 18px !important;
+  }
+  
+  .adminreport-modal-content {
+    font-size: 14px !important;
+  }
+  
+  .adminreport-modal-buttons {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  
+  .adminreport-modal-button {
+    width: 100% !important;
+    padding: 12px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .adminreport-container {
+    padding: 12px !important;
+  }
+  
+  .adminreport-title {
+    font-size: 20px !important;
+  }
+  
+  .adminreport-search {
+    padding: 14px !important;
+    font-size: 16px !important;
+  }
+  
+  .adminreport-table table {
+    min-width: 500px !important;
+  }
+  
+  .adminreport-table th,
+  .adminreport-table td {
+    padding: 6px 2px !important;
+    font-size: 11px !important;
+  }
+  
+  .adminreport-status {
+    font-size: 9px !important;
+    padding: 3px 6px !important;
+  }
+  
+  .adminreport-button {
+    padding: 4px 8px !important;
+    font-size: 10px !important;
+  }
+  
+  .adminreport-modal {
+    width: 98% !important;
+    padding: 16px !important;
+  }
+  
+  .adminreport-modal-title {
+    font-size: 16px !important;
+  }
+  
+  .adminreport-modal-content {
+    font-size: 13px !important;
+  }
+  
+  .adminreport-modal-button {
+    padding: 10px !important;
+    font-size: 14px !important;
+  }
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .adminreport-container {
+    max-width: 1000px !important;
+  }
+}

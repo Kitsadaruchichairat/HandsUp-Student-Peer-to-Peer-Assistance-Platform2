@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Navbar from "../components/Navbar";
 import { useParams } from "react-router-dom";
 import supabase from "../supabaseClient";
+import './ChatRoom.css';
 
 export default function ChatRoom() {
   const { userId } = useParams(); // id ของคู่สนทนา
@@ -83,12 +84,32 @@ export default function ChatRoom() {
   return (
     <>
       <Navbar />
-      <div style={styles.container}>
-        <h2 style={styles.title}>ห้องแชทกับ User {userId}</h2>
+      <div style={styles.container} className="chatroom-container">
+        <div className="chatroom-header">
+          <button 
+            onClick={() => window.history.back()}
+            className="chatroom-back-button"
+            style={{
+              background: '#f3f4f6',
+              border: '1px solid #d1d5db',
+              borderRadius: '6px',
+              padding: '8px 12px',
+              cursor: 'pointer',
+              marginRight: '12px'
+            }}
+          >
+            ← กลับ
+          </button>
+          <h2 style={styles.title} className="chatroom-title">ห้องแชทกับ User {userId}</h2>
+        </div>
 
-        <div style={styles.chatBox}>
+        <div style={styles.chatBox} className="chatroom-messages">
           {messages.length === 0 ? (
-            <p style={{ color: "#9ca3af" }}>ยังไม่มีข้อความ</p>
+            <div className="chatroom-empty">
+              <span style={{ fontSize: '48px', marginBottom: '16px' }}>💬</span>
+              <p className="chatroom-empty-title">ยังไม่มีข้อความ</p>
+              <p className="chatroom-empty-description">เริ่มต้นการสนทนาโดยส่งข้อความแรก</p>
+            </div>
           ) : (
             messages.map((msg, idx) => (
               <div
@@ -103,23 +124,32 @@ export default function ChatRoom() {
                     msg.sender_id === currentUserId ? "#3b82f6" : "#e5e7eb",
                   color: msg.sender_id === currentUserId ? "#fff" : "#111827",
                 }}
+                className={`chatroom-message ${msg.sender_id === currentUserId ? 'sent' : 'received'}`}
               >
-                {msg.message}
+                <div className="chatroom-message-text">{msg.message}</div>
+                <div className="chatroom-message-time">
+                  {new Date(msg.created_at).toLocaleTimeString('th-TH', { 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                  })}
+                </div>
               </div>
             ))
           )}
           <div ref={chatEndRef} />
         </div>
 
-        <div style={styles.inputRow}>
+        <div style={styles.inputRow} className="chatroom-input-container">
           <input
             type="text"
             value={newMessage}
             onChange={(e) => setNewMessage(e.target.value)}
             placeholder="พิมพ์ข้อความ..."
             style={styles.input}
+            className="chatroom-input"
+            onKeyPress={(e) => e.key === 'Enter' && handleSend()}
           />
-          <button onClick={handleSend} style={styles.sendBtn}>
+          <button onClick={handleSend} style={styles.sendBtn} className="chatroom-send-button">
             ➤
           </button>
         </div>

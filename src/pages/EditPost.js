@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Navbar from '../components/Navbar'; // เพิ่มการนำเข้า Navbar
 import supabase from '../supabaseClient';  // ตั้งค่าการเชื่อมต่อกับ Supabase
+import './EditPost.css';
 const IMAGE_BUCKET = 'images';
 const MAX_MB = 5;  // ขนาดไฟล์สูงสุด
 
@@ -221,14 +222,15 @@ export default function EditPost() {
         supabase.auth.signOut().then(() => { window.location.href = '/'; });
       }} />
       <div style={styles.page}>
-        <div style={styles.container}>
-          <div style={styles.formCard}>
-            <h2 style={styles.formTitle}>แก้ไขภารกิจ</h2>
+        <div style={styles.container} className="editpost-container">
+          <div style={styles.formCard} className="editpost-form-card">
+            <h2 style={styles.formTitle} className="editpost-form-title">แก้ไขภารกิจ</h2>
             <form onSubmit={handleSubmit}>
               <div style={styles.inputGroup}>
                 <label style={styles.label}>หัวข้อภารกิจ *</label>
                 <input
                   style={styles.input}
+                  className="editpost-input"
                   name="title"
                   placeholder="เช่น ช่วยถ่ายภาพงานกิจกรรม"
                   value={formData.title}  // ผูกค่ากับ formData.title
@@ -244,6 +246,7 @@ export default function EditPost() {
                 <label style={styles.label}>รายละเอียดภารกิจ *</label>
                 <textarea
                   style={styles.textarea}
+                  className="editpost-textarea"
                   name="description"
                   placeholder="อธิบายรายละเอียด เช่น เวลา สถานที่ สิ่งที่ต้องการ..."
                   value={formData.description}
@@ -310,11 +313,12 @@ export default function EditPost() {
                 )}
               </div>
               {/* ประเภทภารกิจ และคณะ */}
-              <div style={styles.row}>
+              <div style={styles.row} className="editpost-row">
                 <div style={styles.inputGroup}>
                   <label style={styles.label}>ประเภทภารกิจ *</label>
                   <select
                     style={styles.select}
+                    className="editpost-select"
                     name="category"
                     value={formData.category}
                     onChange={handleChange}
@@ -333,6 +337,7 @@ export default function EditPost() {
                   <label style={styles.label}>คณะ *</label>
                   <select
                     style={styles.select}
+                    className="editpost-select"
                     name="faculty"
                     value={formData.faculty}
                     onChange={handleChange}
@@ -354,11 +359,12 @@ export default function EditPost() {
               </div>
 
               {/* แต้มให้ และ วันที่สิ้นสุด */}
-              <div style={styles.row}>
+              <div style={styles.row} className="editpost-row">
                 <div style={styles.inputGroup}>
                   <label style={styles.label}>แต้มให้ *</label>
                   <input
                     style={styles.input}
+                    className="editpost-input"
                     name="reward_points"
                     type="number"
                     min="50"
@@ -374,6 +380,7 @@ export default function EditPost() {
                   <label style={styles.label}>วันที่สิ้นสุด *</label>
                   <input
                     style={styles.input}
+                    className="editpost-input"
                     name="deadline"
                     type="date"
                     value={formData.deadline}
@@ -402,7 +409,7 @@ export default function EditPost() {
 
               <div style={styles.inputGroup}>
                 <label style={styles.label}>ระดับความเร่งด่วน</label>
-                <div style={styles.urgencyContainer}>
+                <div style={styles.urgencyContainer} className="editpost-urgency-container">
                   {[{ value: 'ไม่ด่วน', color: '#10b981' }, { value: 'ปานกลาง', color: '#f59e0b' }, { value: 'ด่วน', color: '#ef4444' }]
                     .map(({ value, color }) => (
                       <button
@@ -410,6 +417,7 @@ export default function EditPost() {
                         key={value}
                         onClick={() => handleUrgencyChange(value)}  // อัปเดตค่า urgency
                         disabled={loading}
+                        className="editpost-urgency-button"
                         style={{
                           ...styles.urgencyButton,
                           backgroundColor: formData.urgency === value ? color : '#f3f4f6',
@@ -424,13 +432,14 @@ export default function EditPost() {
                 </div>
               </div>
 
-              <div style={styles.buttonGroup}>
-                <button type="button" style={styles.cancelButton} onClick={handleCancel} disabled={loading}>
+              <div style={styles.buttonGroup} className="editpost-button-group">
+                <button type="button" style={styles.cancelButton} className="editpost-cancel-button" onClick={handleCancel} disabled={loading}>
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
                   style={{ ...styles.submitButton, opacity: loading ? 0.7 : 1, transform: loading ? 'scale(0.98)' : 'scale(1)' }}
+                  className="editpost-submit-button"
                   disabled={loading}
                 >
                   {loading ? (<><span style={styles.spinner}></span>กำลังส่ง...</>) : (<>แก้ไขภารกิจ</>)}
@@ -442,15 +451,15 @@ export default function EditPost() {
 
         {showModal && (
           <div style={styles.modalOverlay} onClick={closeModal}>
-            <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+            <div style={styles.modal} className="editpost-modal" onClick={(e) => e.stopPropagation()}>
               <div style={styles.modalHeader}>
                 <div style={{ ...styles.modalIcon, backgroundColor: modalType === 'success' ? '#10b981' : '#ef4444' }}>
                   {modalType === 'success' ? '✓' : '✗'}
                 </div>
-                <h3 style={styles.modalTitle}>{modalType === 'success' ? 'สำเร็จ!' : 'เกิดข้อผิดพลาด'}</h3>
+                <h3 style={styles.modalTitle} className="editpost-modal-title">{modalType === 'success' ? 'สำเร็จ!' : 'เกิดข้อผิดพลาด'}</h3>
               </div>
-              <p style={styles.modalMessage}>{statusMessage}</p>
-              <button style={styles.modalButton} onClick={closeModal}>ตกลง</button>
+              <p style={styles.modalMessage} className="editpost-modal-message">{statusMessage}</p>
+              <button style={styles.modalButton} className="editpost-modal-button" onClick={closeModal}>ตกลง</button>
             </div>
           </div>
         )}

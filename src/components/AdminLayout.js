@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { FaUsers, FaGift, FaChartBar, FaCog, FaSignOutAlt } from 'react-icons/fa';
+import { FaUsers, FaGift, FaChartBar, FaCog, FaSignOutAlt, FaBars } from 'react-icons/fa';
 import useAdmin from '../hooks/useAdmin';
 import supabase from '../supabaseClient';
+import './AdminLayout.css';
 
 const styles = {
   layout: {
@@ -67,6 +68,20 @@ const styles = {
   userName: {
     fontWeight: 'bold',
     fontSize: '14px'
+  },
+  mobileMenuButton: {
+    display: 'none',
+    position: 'fixed',
+    top: '12px',
+    left: '12px',
+    zIndex: 1001,
+    background: '#0076bf',
+    color: '#fff',
+    border: 'none',
+    padding: '8px 12px',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontSize: '16px'
   }
 };
 
@@ -74,6 +89,7 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const { isAdmin, loading } = useAdmin(); // ใช้ hook ที่ดึงข้อมูลจาก database
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   // เปลี่ยนการตรวจสอบสิทธิ์ให้ใช้ hook แทน
   if (!loading && !isAdmin) {
@@ -84,6 +100,14 @@ export default function AdminLayout() {
   const handleSignOut = async () => {
     await supabase.auth.signOut();
     navigate('/Admin');
+  };
+
+  const toggleSidebar = () => {
+    setIsSidebarOpen(!isSidebarOpen);
+  };
+
+  const closeSidebar = () => {
+    setIsSidebarOpen(false);
   };
 
   const menu = [
@@ -101,15 +125,36 @@ export default function AdminLayout() {
   }
 
   return (
-    <div style={styles.layout}>
-      <aside style={styles.sidebar}>
-        <div style={styles.sidebarTitle}>HandsUp Admin</div>
+    <div style={styles.layout} className="admin-layout">
+      {/* Mobile Menu Button */}
+      <button 
+        style={styles.mobileMenuButton}
+        className="admin-mobile-menu-button"
+        onClick={toggleSidebar}
+      >
+        <FaBars />
+      </button>
+
+      {/* Sidebar Overlay for Mobile */}
+      {isSidebarOpen && (
+        <div 
+          className="admin-sidebar-overlay show"
+          onClick={closeSidebar}
+        />
+      )}
+
+      <aside style={styles.sidebar} className={`admin-sidebar ${isSidebarOpen ? 'open' : ''}`}>
+        <div style={styles.sidebarTitle} className="admin-sidebar-title">HandsUp Admin</div>
         <nav style={styles.menu}>
           {menu.map(item => (
             <div
               key={item.label}
               style={styles.menuItem(activePath === item.path)}
-              onClick={() => navigate(item.path)}
+              className="admin-menu-item"
+              onClick={() => {
+                navigate(item.path);
+                closeSidebar();
+              }}
             >
               {item.icon}
               {item.label}
@@ -117,6 +162,7 @@ export default function AdminLayout() {
           ))}
           <div
             style={styles.menuItem(false)}
+            className="admin-menu-item"
             onClick={handleSignOut}
           >
             <FaSignOutAlt />
@@ -124,14 +170,15 @@ export default function AdminLayout() {
           </div>
         </nav>
       </aside>
-      <main style={styles.main}>
-        <div style={styles.topbar}>
-          <div style={styles.userBox}>
+      <main style={styles.main} className="admin-main">
+        <div style={styles.topbar} className="admin-topbar">
+          <div style={styles.userBox} className="admin-user-box">
             <FaUsers />
             <div style={styles.userName}>Admin</div>
           </div>
           <button
             style={{ ...styles.menuItem(false), ...styles.userBox, padding: '8px 12px', cursor: 'pointer', border: 'none' }}
+            className="admin-mobile-logout"
             onClick={handleSignOut}
           >
             <FaSignOutAlt />

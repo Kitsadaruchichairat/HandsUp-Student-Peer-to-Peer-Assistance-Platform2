@@ -3,6 +3,7 @@ import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
 import { useNavigate } from 'react-router-dom';
 import TaskDetailsModal from "../components/TaskDetailsModal";
+import './Home.css';
 
 
 const ADMIN_EMAILS = ['admin@g.com'];
@@ -493,19 +494,20 @@ const fetchCurrentApplicants = async (taskId) => {
             }} />
 
             <div style={styles.bg}>
-                <div style={styles.container}>
-                    <h1 style={styles.title}>Welcome to HandsUp</h1>
+                <div style={styles.container} className="home-container">
+                    <h1 style={styles.title} className="home-title">Welcome to HandsUp</h1>
                     {/* 🔍 Search + Filters */}
-                    <div style={styles.filterBar}>
+                    <div style={styles.filterBar} className="home-filter-bar">
                         <input
                             type="text"
                             placeholder="ค้นหาภารกิจ"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                             style={styles.searchInput}
+                            className="home-search-input"
                         />
 
-                        <select value={filterFaculty} onChange={(e) => setFilterFaculty(e.target.value)} style={styles.dropdown}>
+                        <select value={filterFaculty} onChange={(e) => setFilterFaculty(e.target.value)} style={styles.dropdown} className="home-dropdown">
                             <option>ทุกคณะ</option>
                             <option>สำนักวิชาวิทยาศาสตร์</option>
                             <option>สำนักวิชาวิศวกรรมศาสตร์</option>
@@ -519,7 +521,7 @@ const fetchCurrentApplicants = async (taskId) => {
 
                         </select>
 
-                        <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} style={styles.dropdown}>
+                        <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)} style={styles.dropdown} className="home-dropdown">
                             <option>ทุกประเภท</option>
                             <option>ทั่วไป</option>
                             <option>กิจกรรม</option>
@@ -529,14 +531,14 @@ const fetchCurrentApplicants = async (taskId) => {
 
                         </select>
 
-                        <select value={filterUrgency} onChange={(e) => setFilterUrgency(e.target.value)} style={styles.dropdown}>
+                        <select value={filterUrgency} onChange={(e) => setFilterUrgency(e.target.value)} style={styles.dropdown} className="home-dropdown">
                             <option>ทุกสถานะ</option>
                             <option>ด่วน</option>
                             <option>ปานกลาง</option>
                             <option>ไม่ด่วน</option>
                         </select>
 
-                        <select value={sortOption} onChange={(e) => setSortOption(e.target.value)} style={styles.dropdown}>
+                        <select value={sortOption} onChange={(e) => setSortOption(e.target.value)} style={styles.dropdown} className="home-dropdown">
                             <option>ล่าสุด</option>
                             <option>ใกล้ครบกำหนด</option>
                             <option>แต้มสูงสุด</option>
@@ -548,14 +550,14 @@ const fetchCurrentApplicants = async (taskId) => {
                     ) : tasks.length === 0 ? (
                         <p style={{ color: '#64748b' }}>ยังไม่มีภารกิจ</p>
                     ) : (
-                        <div style={styles.grid}>
+                        <div style={styles.grid} className="home-grid">
                             {filteredTasks.map(task => {
                                 const imgs = toArray(task.image_urls);
                                 const urgency = (task.urgency || 'ไม่ด่วน').trim();
                                 const isOwner = currentUserId && task.creator_id === currentUserId;
 
                                 return (
-                                    <div key={task.id} style={styles.card}>
+                                    <div key={task.id} style={styles.card} className="home-card">
                                         <div style={styles.cardDotWrap}>
                                             {(isOwner || isUserAdmin) && (
                                                 <button
@@ -607,8 +609,8 @@ const fetchCurrentApplicants = async (taskId) => {
                                             )}
                                         </div>
 
-                                        <div style={styles.statusRow}>
-                                            <span style={{ ...styles.badge, background: '#E7F1FF', color: '#1D4ED8' }}>
+                                        <div style={styles.statusRow} className="home-status-row">
+                                            <span style={{ ...styles.badge, background: '#E7F1FF', color: '#1D4ED8' }} className="home-badge">
                                                 {task.expired_status === 'expired'
                                                     ? 'หมดอายุ'
                                                     : task.current_applicants >= task.max_applicants
@@ -623,6 +625,7 @@ const fetchCurrentApplicants = async (taskId) => {
                                                     color: task.urgency === 'ด่วน' ? '#B91C1C' :
                                                         task.urgency === 'ปานกลาง' ? '#92400E' : '#166534'
                                                 }}
+                                                className="home-badge"
                                             >
                                                 {urgency}
                                             </span>
@@ -636,7 +639,7 @@ const fetchCurrentApplicants = async (taskId) => {
                                                 fontWeight: '600',
                                                 minWidth: '50px',
                                                 textAlign: 'center'
-                                            }}>
+                                            }} className="home-badge">
                                                 จำนวนผู้สมัคร {Number(task.current_applicants) || 0} / {Number(task.max_applicants) || 1} คน
                                             </span>
                                         </div>
@@ -662,8 +665,8 @@ const fetchCurrentApplicants = async (taskId) => {
                                             )}
                                         </div>
 
-                                        <h3 style={styles.cardTitle}>{task.title}</h3>
-                                        <p style={styles.cardDesc}>
+                                        <h3 style={styles.cardTitle} className="home-card-title">{task.title}</h3>
+                                        <p style={styles.cardDesc} className="home-card-desc">
                                             {task.description?.length > 140 ? task.description.slice(0, 140) + '…' : task.description}
                                         </p>
 
@@ -676,7 +679,7 @@ const fetchCurrentApplicants = async (taskId) => {
                                             }
                                         </div>
 
-                                        <div style={styles.metaRow}>
+                                        <div style={styles.metaRow} className="home-meta-row">
                                             <div style={styles.metaItem}>
                                                 <span style={styles.metaDot} /> สิ้นสุด <strong>{formatDate(task.deadline)}</strong>
                                             </div>
@@ -686,9 +689,10 @@ const fetchCurrentApplicants = async (taskId) => {
                                             </div>
                                         </div>
 
-                                        <div style={styles.btnRow}>
+                                        <div style={styles.btnRow} className="home-btn-row">
                                             <button
                                                 style={styles.secondaryBtn}
+                                                className="home-secondary-btn"
                                                 onClick={() => setTaskDetails(task)}
                                             >
                                                 ดูรายละเอียด
@@ -697,6 +701,7 @@ const fetchCurrentApplicants = async (taskId) => {
                                             <button
                                                 type="button"
                                                 style={styles.primaryBtn}
+                                                className="home-primary-btn"
                                                 onClick={() => handleAcceptTask(task.id, task.title)}
                                             >
                                                 รับภารกิจ
@@ -889,6 +894,7 @@ const fetchCurrentApplicants = async (taskId) => {
                         cursor: "pointer",
                         zIndex: 9999
                     }}
+                    className="home-chat-button"
                 >
                     💬
                 </button>

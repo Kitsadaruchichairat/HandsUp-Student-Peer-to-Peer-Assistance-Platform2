@@ -1,0 +1,301 @@
+/* Rewards Page Responsive Styles */
+@media (max-width: 768px) {
+  .rewards-container {
+    padding: 16px !important;
+  }
+  
+  .rewards-header {
+    flex-direction: column !important;
+    text-align: center !important;
+    gap: 16px !important;
+  }
+  
+  .rewards-title {
+    font-size: 24px !important;
+  }
+  
+  .rewards-subtitle {
+    font-size: 14px !important;
+  }
+  
+  .rewards-points-card {
+    width: 100% !important;
+    padding: 16px !important;
+  }
+  
+  .rewards-points-value {
+    font-size: 28px !important;
+  }
+  
+  .rewards-points-label {
+    font-size: 14px !important;
+  }
+  
+  .rewards-filter-bar {
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+  
+  .rewards-filter-buttons {
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+  }
+  
+  .rewards-filter-button {
+    padding: 8px 16px !important;
+    font-size: 14px !important;
+  }
+  
+  .rewards-search-input {
+    width: 100% !important;
+    padding: 12px !important;
+    font-size: 16px !important;
+  }
+  
+  .rewards-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 12px !important;
+  }
+  
+  .rewards-card {
+    padding: 12px !important;
+  }
+  
+  .rewards-card-image {
+    height: 120px !important;
+  }
+  
+  .rewards-card-title {
+    font-size: 14px !important;
+  }
+  
+  .rewards-card-description {
+    font-size: 12px !important;
+  }
+  
+  .rewards-card-price {
+    font-size: 16px !important;
+  }
+  
+  .rewards-card-button {
+    padding: 8px 12px !important;
+    font-size: 12px !important;
+  }
+  
+  .rewards-history-button {
+    width: 100% !important;
+    padding: 12px !important;
+    font-size: 14px !important;
+  }
+  
+  .rewards-modal {
+    width: 95% !important;
+    padding: 20px !important;
+  }
+  
+  .rewards-modal-title {
+    font-size: 18px !important;
+  }
+  
+  .rewards-modal-content {
+    font-size: 14px !important;
+  }
+  
+  .rewards-modal-buttons {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  
+  .rewards-modal-button {
+    width: 100% !important;
+    padding: 12px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .rewards-container {
+    padding: 12px !important;
+  }
+  
+  .rewards-header {
+    padding: 16px !important;
+  }
+  
+  .rewards-title {
+    font-size: 20px !important;
+  }
+  
+  .rewards-subtitle {
+    font-size: 13px !important;
+  }
+  
+  .rewards-points-card {
+    padding: 12px !important;
+  }
+  
+  .rewards-points-value {
+    font-size: 24px !important;
+  }
+  
+  .rewards-points-label {
+    font-size: 13px !important;
+  }
+  
+  .rewards-filter-buttons {
+    gap: 6px !important;
+  }
+  
+  .rewards-filter-button {
+    padding: 6px 12px !important;
+    font-size: 13px !important;
+  }
+  
+  .rewards-search-input {
+    padding: 14px !important;
+    font-size: 16px !important;
+  }
+  
+  .rewards-grid {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+  
+  .rewards-card {
+    padding: 10px !important;
+  }
+  
+  .rewards-card-image {
+    height: 100px !important;
+  }
+  
+  .rewards-card-title {
+    font-size: 13px !important;
+  }
+  
+  .rewards-card-description {
+    font-size: 11px !important;
+  }
+  
+  .rewards-card-price {
+    font-size: 14px !important;
+  }
+  
+  .rewards-card-button {
+    padding: 6px 10px !important;
+    font-size: 11px !important;
+  }
+  
+  .rewards-history-button {
+    padding: 10px !important;
+    font-size: 13px !important;
+  }
+  
+  .rewards-modal {
+    width: 98% !important;
+    padding: 16px !important;
+  }
+  
+  .rewards-modal-title {
+    font-size: 16px !important;
+  }
+  
+  .rewards-modal-content {
+    font-size: 13px !important;
+  }
+  
+  .rewards-modal-button {
+    padding: 10px !important;
+    font-size: 13px !important;
+  }
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .rewards-container {
+    max-width: 1000px !important;
+  }
+  
+  .rewards-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+}
+
+/* History modal responsive */
+@media (max-width: 768px) {
+  .rewards-history-modal {
+    width: 95% !important;
+    max-height: 80vh !important;
+  }
+  
+  .rewards-history-header {
+    padding: 16px !important;
+  }
+  
+  .rewards-history-title {
+    font-size: 18px !important;
+  }
+  
+  .rewards-history-close {
+    font-size: 20px !important;
+  }
+  
+  .rewards-history-content {
+    padding: 16px !important;
+  }
+  
+  .rewards-history-item {
+    padding: 12px !important;
+  }
+  
+  .rewards-history-item-title {
+    font-size: 14px !important;
+  }
+  
+  .rewards-history-item-date {
+    font-size: 12px !important;
+  }
+  
+  .rewards-history-item-status {
+    font-size: 11px !important;
+    padding: 4px 8px !important;
+  }
+  
+  .rewards-history-item-button {
+    padding: 6px 12px !important;
+    font-size: 12px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .rewards-history-modal {
+    width: 98% !important;
+    max-height: 85vh !important;
+  }
+  
+  .rewards-history-header {
+    padding: 12px !important;
+  }
+  
+  .rewards-history-title {
+    font-size: 16px !important;
+  }
+  
+  .rewards-history-content {
+    padding: 12px !important;
+  }
+  
+  .rewards-history-item {
+    padding: 10px !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  
+  .rewards-history-item-info {
+    width: 100% !important;
+  }
+  
+  .rewards-history-item-actions {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+}

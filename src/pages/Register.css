@@ -1,0 +1,116 @@
+/* Register Page Responsive Styles */
+@media (max-width: 768px) {
+  .register-wrapper {
+    padding: 16px !important;
+  }
+  
+  .register-container {
+    max-width: 100% !important;
+    padding: 30px 20px !important;
+  }
+  
+  .register-title {
+    font-size: 22px !important;
+  }
+  
+  .register-subtitle {
+    font-size: 13px !important;
+  }
+  
+  .register-row {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+  
+  .register-input,
+  .register-select {
+    padding: 14px 12px !important;
+    font-size: 16px !important; /* ป้องกัน zoom บน iOS */
+  }
+  
+  .register-button {
+    padding: 14px !important;
+    font-size: 16px !important;
+  }
+  
+  .register-link {
+    font-size: 14px !important;
+  }
+  
+  .register-modal {
+    max-width: 90% !important;
+    padding: 20px !important;
+  }
+  
+  .register-modal-title {
+    font-size: 18px !important;
+  }
+  
+  .register-modal-message {
+    font-size: 14px !important;
+  }
+  
+  .register-modal-button {
+    padding: 12px 20px !important;
+    font-size: 14px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .register-wrapper {
+    padding: 12px !important;
+  }
+  
+  .register-container {
+    padding: 24px 16px !important;
+  }
+  
+  .register-title {
+    font-size: 20px !important;
+  }
+  
+  .register-subtitle {
+    font-size: 12px !important;
+  }
+  
+  .register-input,
+  .register-select {
+    padding: 16px 14px !important;
+    font-size: 16px !important;
+  }
+  
+  .register-button {
+    padding: 16px !important;
+    font-size: 18px !important;
+  }
+  
+  .register-link {
+    font-size: 15px !important;
+  }
+  
+  .register-modal {
+    width: 98% !important;
+    padding: 18px !important;
+  }
+  
+  .register-modal-icon {
+    width: 50px !important;
+    height: 50px !important;
+    font-size: 20px !important;
+  }
+  
+  .register-modal-title {
+    font-size: 16px !important;
+  }
+  
+  .register-modal-message {
+    font-size: 13px !important;
+  }
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .register-container {
+    max-width: 500px !important;
+  }
+}

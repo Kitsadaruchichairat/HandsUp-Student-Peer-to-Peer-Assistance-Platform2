@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
 import { useNavigate } from 'react-router-dom';
+import './PostTask.css';
 
 const IMAGE_BUCKET = 'images';
 const MAX_MB = 5;  // ขนาดไฟล์สูงสุด
@@ -232,15 +233,16 @@ export default function PostTask() {
         supabase.auth.signOut().then(() => { window.location.href = '/'; });
       }} />
       <div style={styles.page}>
-        <div style={styles.container}>
-          <div style={styles.formCard}>
-            <h2 style={styles.formTitle}>สร้างภารกิจใหม่</h2>
+        <div style={styles.container} className="posttask-container">
+          <div style={styles.formCard} className="posttask-form-card">
+            <h2 style={styles.formTitle} className="posttask-form-title">สร้างภารกิจใหม่</h2>
             <form onSubmit={handleSubmit}>
               {/* ข้อมูลภารกิจ */}
               <div style={styles.inputGroup}>
                 <label style={styles.label}>หัวข้อภารกิจ *</label>
                 <input
                   style={styles.input}
+                  className="posttask-input"
                   name="title"
                   placeholder="เช่น ช่วยถ่ายภาพงานกิจกรรม"
                   value={formData.title}
@@ -254,6 +256,7 @@ export default function PostTask() {
                 <label style={styles.label}>รายละเอียดภารกิจ *</label>
                 <textarea
                   style={styles.textarea}
+                  className="posttask-textarea"
                   name="description"
                   placeholder="อธิบายรายละเอียด เช่น เวลา สถานที่ สิ่งที่ต้องการ..."
                   value={formData.description}
@@ -323,11 +326,12 @@ export default function PostTask() {
               {/* จบอัปโหลดรูปภาพ */}
 
               {/* ประเภทภารกิจ และคณะ */}
-              <div style={styles.row}>
+              <div style={styles.row} className="posttask-row">
                 <div style={styles.inputGroup}>
                   <label style={styles.label}>ประเภทภารกิจ *</label>
                   <select
                     style={styles.select}
+                    className="posttask-select"
                     name="category"
                     value={formData.category}
                     onChange={handleChange}
@@ -346,6 +350,7 @@ export default function PostTask() {
                   <label style={styles.label}>คณะ *</label>
                   <select
                     style={styles.select}
+                    className="posttask-select"
                     name="faculty"
                     value={formData.faculty}
                     onChange={handleChange}
@@ -367,11 +372,12 @@ export default function PostTask() {
               </div>
 
               {/* แต้มให้ และ วันที่สิ้นสุด */}
-              <div style={styles.row}>
+              <div style={styles.row} className="posttask-row">
                 <div style={styles.inputGroup}>
                   <label style={styles.label}>แต้มให้ *</label>
                   <input
                     style={styles.input}
+                    className="posttask-input"
                     name="reward_points"
                     type="number"
                     min="50"
@@ -387,6 +393,7 @@ export default function PostTask() {
                   <label style={styles.label}>วันที่สิ้นสุด *</label>
                   <input
                     style={styles.input}
+                    className="posttask-input"
                     name="deadline"
                     type="date"
                     value={formData.deadline}
@@ -402,6 +409,7 @@ export default function PostTask() {
                 <label style={styles.label}>จำนวนคนทำงานที่ต้องการ *</label>
                 <input
                   style={styles.input}
+                  className="posttask-input"
                   name="max_applicants"
                   type="number"
                   min="1" // ตั้งค่าให้ไม่น้อยกว่า 1
@@ -416,7 +424,7 @@ export default function PostTask() {
               {/* ระดับความเร่งด่วน */}
               <div style={styles.inputGroup}>
                 <label style={styles.label}>ระดับความเร่งด่วน</label>
-                <div style={styles.urgencyContainer}>
+                <div style={styles.urgencyContainer} className="posttask-urgency-container">
                   {[{ value: 'ไม่ด่วน', color: '#10b981' }, { value: 'ปานกลาง', color: '#f59e0b' }, { value: 'ด่วน', color: '#ef4444' }]
                     .map(({ value, color }) => (
                       <button
@@ -431,6 +439,7 @@ export default function PostTask() {
                           transform: formData.urgency === value ? 'translateY(-2px)' : 'none',
                           boxShadow: formData.urgency === value ? '0 4px 12px rgba(0,0,0,0.15)' : '0 2px 4px rgba(0,0,0,0.1)'
                         }}
+                        className="posttask-urgency-button"
                       >
                         {value}
                       </button>
@@ -438,13 +447,14 @@ export default function PostTask() {
                 </div>
               </div>
 
-              <div style={styles.buttonGroup}>
-                <button type="button" style={styles.cancelButton} onClick={handleCancel} disabled={loading}>
+              <div style={styles.buttonGroup} className="posttask-button-group">
+                <button type="button" style={styles.cancelButton} className="posttask-cancel-button" onClick={handleCancel} disabled={loading}>
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
                   style={{ ...styles.submitButton, opacity: loading ? 0.7 : 1, transform: loading ? 'scale(0.98)' : 'scale(1)' }}
+                  className="posttask-submit-button"
                   disabled={loading}
                 >
                   {loading ? (<><span style={styles.spinner}></span>กำลังส่ง...</>) : (<>สร้างภารกิจ</>)}
@@ -456,14 +466,14 @@ export default function PostTask() {
 
         {showModal && (
           <div style={styles.modalOverlay} onClick={closeModal}>
-            <div style={styles.modal} onClick={(e) => e.stopPropagation()}>
+            <div style={styles.modal} className="posttask-modal" onClick={(e) => e.stopPropagation()}>
               <div style={styles.modalHeader}>
                 <div style={{ ...styles.modalIcon, backgroundColor: modalType === 'success' ? '#10b981' : '#ef4444' }}>
                   {modalType === 'success' ? '✓' : '✗'}
                 </div>
-                <h3 style={styles.modalTitle}>{modalType === 'success' ? 'สำเร็จ!' : 'เกิดข้อผิดพลาด'}</h3>
+                <h3 style={styles.modalTitle} className="posttask-modal-title">{modalType === 'success' ? 'สำเร็จ!' : 'เกิดข้อผิดพลาด'}</h3>
               </div>
-              <p style={styles.modalMessage}>{statusMessage}</p>
+              <p style={styles.modalMessage} className="posttask-modal-message">{statusMessage}</p>
               <button style={styles.modalButton} onClick={closeModal}>ตกลง</button>
             </div>
           </div>

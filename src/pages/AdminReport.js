@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import supabase from '../supabaseClient';
+import './AdminReport.css';
 
 const statusColors = {
   pending: '#f39c12',
@@ -105,15 +106,18 @@ export default function AdminReport() {
   }
   
   return (
-    <div style={styles.container}>
-      <h2 style={styles.title}>จัดการรายงานปัญหา</h2>
-      <input
-        style={styles.input}
-        placeholder="ค้นหาอีเมล, เหตุผล, หรือชื่อภารกิจ"
-        value={search}
-        onChange={e => setSearch(e.target.value)}
-      />
-      <div style={styles.list}>
+    <div style={styles.container} className="adminreport-container">
+      <div className="adminreport-header">
+        <h2 style={styles.title} className="adminreport-title">จัดการรายงานปัญหา</h2>
+        <input
+          style={styles.input}
+          className="adminreport-search"
+          placeholder="ค้นหาอีเมล, เหตุผล, หรือชื่อภารกิจ"
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+        />
+      </div>
+      <div style={styles.list} className="adminreport-table">
         {filteredReports.length === 0 && <div style={{ textAlign: 'center', color: '#555' }}>ไม่มีรายงาน</div>}
         {filteredReports.map(r => (
           <div key={r.id} style={styles.card}>
@@ -124,18 +128,20 @@ export default function AdminReport() {
                   <span style={{
                     ...styles.status,
                     backgroundColor: statusColors[r.status] || '#9e9e9e'
-                  }}>{r.status}</span>
+                  }} className="adminreport-status">{r.status}</span>
                 </div>
               </div>
-              <div style={styles.buttonGroup}>
+              <div style={styles.buttonGroup} className="adminreport-actions">
                 <button
                   style={styles.actionButton}
+                  className="adminreport-button"
                   onClick={() => handleEditStatus(r.id, r.status)}
                 >
                   <i className="fa-solid fa-pen-to-square"></i> เปลี่ยนสถานะ
                 </button>
                 <button
                   style={{...styles.actionButton, backgroundColor: '#c0392b'}}
+                  className="adminreport-button"
                   onClick={() => setConfirmDeleteId(r.id)}
                 >
                   <i className="fa-solid fa-trash-can"></i> ลบ
@@ -173,7 +179,7 @@ export default function AdminReport() {
 
       {editId && (
         <div style={styles.modalBg}>
-          <div style={styles.modalBox}>
+          <div style={styles.modalBox} className="adminreport-modal">
             <h3>เปลี่ยนสถานะรายงาน</h3>
             <select
               style={styles.input}
@@ -184,7 +190,7 @@ export default function AdminReport() {
               <option value="reviewed">ตรวจสอบแล้ว (Reviewed)</option>
               <option value="actioned">ดำเนินการแล้ว (Actioned)</option>
             </select>
-            <div style={styles.modalButtons}>
+            <div style={styles.modalButtons} className="adminreport-modal-buttons">
               <button style={styles.saveBtn} onClick={handleUpdateStatus}>บันทึก</button>
               <button style={styles.cancelBtn} onClick={() => setEditId(null)}>ยกเลิก</button>
             </div>
@@ -194,10 +200,10 @@ export default function AdminReport() {
 
       {confirmDeleteId && (
         <div style={styles.modalBg}>
-          <div style={styles.modalBox}>
+          <div style={styles.modalBox} className="adminreport-modal">
             <h3>ยืนยันการลบรายงาน</h3>
             <p>คุณแน่ใจหรือไม่ว่าต้องการลบรายงานนี้อย่างถาวร?</p>
-            <div style={styles.modalButtons}>
+            <div style={styles.modalButtons} className="adminreport-modal-buttons">
               <button style={styles.deleteBtn} onClick={() => handleDeleteReport(confirmDeleteId)}>ยืนยัน</button>
               <button style={styles.cancelBtn} onClick={() => setConfirmDeleteId(null)}>ยกเลิก</button>
             </div>

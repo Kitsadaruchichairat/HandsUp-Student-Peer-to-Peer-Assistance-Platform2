@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import supabase from '../supabaseClient';
+import './AdminRewards.css';
 
 const styles = {
   container: {
@@ -241,10 +242,10 @@ export default function AdminRewards() {
   };
 
   return (
-    <div style={styles.container}>
-      <div style={styles.header}>
-        <h2 style={styles.h2}>จัดการรางวัล</h2>
-        <form onSubmit={handleAdd} style={styles.form}>
+    <div style={styles.container} className="adminrewards-container">
+      <div style={styles.header} className="adminrewards-header">
+        <h2 style={styles.h2} className="adminrewards-title">จัดการรางวัล</h2>
+        <form onSubmit={handleAdd} style={styles.form} className="adminrewards-form">
 
 
           <input
@@ -252,6 +253,8 @@ export default function AdminRewards() {
             accept="image/*" // กำหนดให้รับเฉพาะไฟล์รูปภาพ
             onChange={e => setImageFile(e.target.files[0])} // เก็บไฟล์ที่เลือกใน state
             style={styles.input}
+            className="adminrewards-input"
+            
           />
           <input
             type="text"
@@ -259,6 +262,8 @@ export default function AdminRewards() {
             value={name}
             onChange={e => setName(e.target.value)}
             style={styles.input}
+            className="adminrewards-input"
+            
             required
           />
           <input
@@ -266,7 +271,9 @@ export default function AdminRewards() {
             placeholder="รายละเอียด"
             value={desc}
             onChange={e => setDesc(e.target.value)}
+            className="adminrewards-input"
             style={styles.input}
+            
             required
           />
           <input
@@ -275,6 +282,7 @@ export default function AdminRewards() {
             value={points}
             onChange={e => setPoints(e.target.value)}
             style={styles.input}
+            className="adminrewards-input"
             required
           />
           <input
@@ -283,12 +291,14 @@ export default function AdminRewards() {
             value={quantity}
             onChange={e => setQuantity(e.target.value)}
             style={styles.input}
+            className="adminrewards-input"
             required
           />
           <select
             value={supplierId}
             onChange={e => setSupplierId(e.target.value)}
             style={styles.input}
+            className="adminrewards-input"
             required
           >
             <option value="">เลือกผู้สนับสนุน</option>
@@ -301,6 +311,7 @@ export default function AdminRewards() {
             value={category}
             onChange={e => setCategory(e.target.value)}
             style={styles.input}
+            className="adminrewards-input"
             required
           >
             <option value="">เลือกประเภท</option>
@@ -309,20 +320,20 @@ export default function AdminRewards() {
             <option value="สินค้า">สินค้า</option>
           </select>
 
-          <button type="submit" disabled={loading} style={styles.btnAdd}>
+          <button type="submit" disabled={loading} style={styles.btnAdd} className="adminrewards-button">
             + เพิ่มรางวัล
           </button>
         </form>
         {error && <div style={styles.error}>{error}</div>}
       </div>
-      <div style={styles.rewardsList}>
+      <div style={styles.rewardsList} className="adminrewards-list">
         {loading ? (
           <p>กำลังโหลดข้อมูลรางวัล...</p>
         ) : rewards.length === 0 ? (
           <p>ไม่มีข้อมูลรางวัล</p>
         ) : (
           rewards.map((r) => (
-            <div key={r.id} style={styles.card}>
+            <div key={r.id} style={styles.card} className="adminrewards-card">
               {/* เพิ่มโค้ดส่วนนี้ */}
               {r.image_url && (
                 <img
@@ -333,20 +344,20 @@ export default function AdminRewards() {
               )}
               {/* จนถึงตรงนี้ */}
               <div style={styles.cardHeader}>
-                <span style={styles.rewardName}>{r.name}</span>
+                <span style={styles.rewardName} className="adminrewards-card-title">{r.name}</span>
               </div>
               <div style={styles.cardBody}>
-                <p style={styles.rewardDesc}>{r.description}</p>
-                <p>คะแนนที่ต้องใช้: <b>{r.points_required}</b></p>
+                <p style={styles.rewardDesc} className="adminrewards-card-description">{r.description}</p>
+                <p className="adminrewards-card-price">คะแนนที่ต้องใช้: <b>{r.points_required}</b></p>
                 <p>จำนวนที่มี: <b>{r.quantity_available}</b></p>
                 <p>ผู้สนับสนุน: <b>{suppliers.find(s => s.id === r.supplier_id)?.name || '-'}</b></p>
                 <p>ประเภท: <b>{r.category || '-'}</b></p>  {/* เพิ่มบรรทัดนี้ */}             
               </div>
-              <div style={styles.cardFooter}>
-                <button onClick={() => handleDelete(r.id)} style={styles.btnDelete}>
+              <div style={styles.cardFooter} className="adminrewards-card-actions">
+                <button onClick={() => handleDelete(r.id)} style={styles.btnDelete} className="adminrewards-card-button">
                   ลบ
                 </button>
-                <button onClick={() => handleEdit(r)} style={styles.btnEdit}>
+                <button onClick={() => handleEdit(r)} style={styles.btnEdit} className="adminrewards-card-button">
                   แก้ไข
                 </button>
               </div>
@@ -369,12 +380,14 @@ export default function AdminRewards() {
               accept="image/*"
               onChange={e => setImageFile(e.target.files[0])}
               style={styles.input}
+            className="adminrewards-input"
             />
             <input
               type="text"
               value={editReward?.name || ''}
               onChange={e => setEditReward({ ...editReward, name: e.target.value })}
               style={styles.input}
+            className="adminrewards-input"
               required
             />
             <input
@@ -382,6 +395,7 @@ export default function AdminRewards() {
               value={editReward?.description || ''}
               onChange={e => setEditReward({ ...editReward, description: e.target.value })}
               style={styles.input}
+            className="adminrewards-input"
               required
             />
             <input
@@ -389,6 +403,7 @@ export default function AdminRewards() {
               value={editReward?.points_required || ''}
               onChange={e => setEditReward({ ...editReward, points_required: e.target.value })}
               style={styles.input}
+            className="adminrewards-input"
               required
             />
             <input
@@ -396,12 +411,14 @@ export default function AdminRewards() {
               value={editReward?.quantity_available || ''}
               onChange={e => setEditReward({ ...editReward, quantity_available: e.target.value })}
               style={styles.input}
+            className="adminrewards-input"
               required
             />
             <select
               value={editReward?.supplier_id || ''}
               onChange={e => setEditReward({ ...editReward, supplier_id: e.target.value })}
               style={styles.input}
+            className="adminrewards-input"
               required
             >
               <option value="">เลือกผู้สนับสนุน</option>
@@ -414,6 +431,7 @@ export default function AdminRewards() {
               value={editReward?.category || ''}
               onChange={e => setEditReward({ ...editReward, category: e.target.value })}
               style={styles.input}
+            className="adminrewards-input"
               required
             >
               <option value="">เลือกประเภท</option>
@@ -423,7 +441,7 @@ export default function AdminRewards() {
             </select>
 
             <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
-              <button type="submit" style={styles.btnAdd} disabled={loading}>บันทึก</button>
+              <button type="submit" style={styles.btnAdd} className="adminrewards-button" disabled={loading}>บันทึก</button>
               <button type="button" style={styles.btnDelete} onClick={() => setEditOpen(false)}>ยกเลิก</button>
             </div>
             {error && <div style={styles.error}>{error}</div>}

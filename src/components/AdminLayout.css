@@ -1,0 +1,103 @@
+/* AdminLayout Responsive Styles */
+@media (max-width: 768px) {
+  .admin-layout {
+    flex-direction: column !important;
+  }
+  
+  .admin-sidebar {
+    width: 100% !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: -100% !important;
+    height: 100vh !important;
+    z-index: 1000 !important;
+    transition: left 0.3s ease !important;
+    padding: 20px 0 0 0 !important;
+  }
+  
+  .admin-sidebar.open {
+    left: 0 !important;
+  }
+  
+  .admin-main {
+    flex: none !important;
+    padding: 16px !important;
+    margin-top: 60px !important;
+  }
+  
+  .admin-mobile-menu-button {
+    display: block !important;
+  }
+  
+  .admin-sidebar-title {
+    padding-left: 20px !important;
+    font-size: 18px !important;
+  }
+  
+  .admin-menu-item {
+    padding: 16px 20px !important;
+    font-size: 16px !important;
+  }
+  
+  .admin-topbar {
+    justify-content: space-between !important;
+    padding: 12px 16px !important;
+    background: #fff !important;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1) !important;
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    z-index: 999 !important;
+  }
+  
+  .admin-user-box {
+    display: none !important;
+  }
+  
+  .admin-mobile-logout {
+    display: block !important;
+  }
+}
+
+@media (min-width: 769px) {
+  .admin-mobile-menu-button {
+    display: none !important;
+  }
+  
+  .admin-mobile-logout {
+    display: none !important;
+  }
+  
+  .admin-sidebar {
+    position: relative !important;
+    left: 0 !important;
+  }
+}
+
+/* Mobile overlay */
+.admin-sidebar-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 999;
+    display: none;
+}
+
+.admin-sidebar-overlay.show {
+    display: block;
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .admin-sidebar {
+    width: 200px !important;
+  }
+  
+  .admin-main {
+    padding: 24px !important;
+  }
+}

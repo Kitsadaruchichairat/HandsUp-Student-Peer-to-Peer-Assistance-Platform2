@@ -1,0 +1,157 @@
+/* AdminRewards Page Responsive Styles */
+@media (max-width: 768px) {
+  .adminrewards-container {
+    padding: 16px !important;
+    margin: 16px auto !important;
+  }
+  
+  .adminrewards-header {
+    margin-bottom: 16px !important;
+  }
+  
+  .adminrewards-title {
+    font-size: 20px !important;
+  }
+  
+  .adminrewards-form {
+    flex-direction: column !important;
+    gap: 12px !important;
+  }
+  
+  .adminrewards-input {
+    width: 100% !important;
+    padding: 12px !important;
+    font-size: 16px !important; /* ป้องกัน zoom บน iOS */
+  }
+  
+  .adminrewards-button {
+    padding: 12px 20px !important;
+    font-size: 16px !important;
+  }
+  
+  .adminrewards-list {
+    grid-template-columns: 1fr !important;
+    gap: 16px !important;
+  }
+  
+  .adminrewards-card {
+    padding: 16px !important;
+  }
+  
+  .adminrewards-card-title {
+    font-size: 16px !important;
+  }
+  
+  .adminrewards-card-description {
+    font-size: 14px !important;
+  }
+  
+  .adminrewards-card-price {
+    font-size: 18px !important;
+  }
+  
+  .adminrewards-card-actions {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  
+  .adminrewards-card-button {
+    width: 100% !important;
+    padding: 8px 12px !important;
+    font-size: 14px !important;
+  }
+  
+  .adminrewards-modal {
+    width: 95% !important;
+    padding: 20px !important;
+  }
+  
+  .adminrewards-modal-title {
+    font-size: 18px !important;
+  }
+  
+  .adminrewards-modal-content {
+    font-size: 14px !important;
+  }
+  
+  .adminrewards-modal-buttons {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  
+  .adminrewards-modal-button {
+    width: 100% !important;
+    padding: 12px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .adminrewards-container {
+    padding: 12px !important;
+    margin: 12px auto !important;
+  }
+  
+  .adminrewards-title {
+    font-size: 18px !important;
+  }
+  
+  .adminrewards-input {
+    padding: 14px !important;
+    font-size: 16px !important;
+  }
+  
+  .adminrewards-button {
+    padding: 14px 20px !important;
+    font-size: 16px !important;
+  }
+  
+  .adminrewards-card {
+    padding: 12px !important;
+  }
+  
+  .adminrewards-card-title {
+    font-size: 15px !important;
+  }
+  
+  .adminrewards-card-description {
+    font-size: 13px !important;
+  }
+  
+  .adminrewards-card-price {
+    font-size: 16px !important;
+  }
+  
+  .adminrewards-card-button {
+    padding: 6px 10px !important;
+    font-size: 13px !important;
+  }
+  
+  .adminrewards-modal {
+    width: 98% !important;
+    padding: 16px !important;
+  }
+  
+  .adminrewards-modal-title {
+    font-size: 16px !important;
+  }
+  
+  .adminrewards-modal-content {
+    font-size: 13px !important;
+  }
+  
+  .adminrewards-modal-button {
+    padding: 10px !important;
+    font-size: 14px !important;
+  }
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .adminrewards-container {
+    max-width: 1000px !important;
+  }
+  
+  .adminrewards-list {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}

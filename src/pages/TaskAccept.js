@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
 import TaskDetailsModal from '../components/TaskDetailsModal';
+import './TaskAccept.css';
 
 export default function TaskAccept() {
     const { id } = useParams();
@@ -23,6 +24,7 @@ export default function TaskAccept() {
     });
 
     const [ownerName, setOwnerName] = useState('');
+    const [notification, setNotification] = useState({ message: '', type: '' });
 
     const fetchTaskDetails = async () => {
         try {
@@ -479,44 +481,44 @@ const cancelTaskApplication = async () => {
             <Navbar onLogout={() => { localStorage.removeItem('supabase.auth.token'); window.location.href = '/'; }} />
 
             <div style={styles.page}>
-                <div style={styles.container}>
-                    <button style={styles.backButton} onClick={() => navigate('/home')}>← กลับ</button>
-                    <div style={styles.detailCard}>
+                <div style={styles.container} className="taskaccept-container">
+                    <button style={styles.backButton} className="taskaccept-back-button" onClick={() => navigate('/home')}>← กลับ</button>
+                    <div style={styles.detailCard} className="taskaccept-detail-card">
                         <div style={styles.statusRow}>
                             <span style={styles.statusBadge}>เปิดรับสมัคร</span>
                             <span style={{ ...styles.urgencyBadge, background: urgency === 'ด่วน' ? '#FEE2E2' : urgency === 'ปานกลาง' ? '#FEF3C7' : '#DCFCE7', color: urgency === 'ด่วน' ? '#B91C1C' : urgency === 'ปานกลาง' ? '#92400E' : '#166534' }}>{urgency}</span>
                         </div>
                         {images.length > 0 && (
                             <div style={styles.imageSection}>
-                                <div style={styles.imageGrid}>{images.map((src, index) => (<img key={index} src={src} alt="" style={styles.detailImage} />))}</div>
+                                <div style={styles.imageGrid} className="taskaccept-image-grid">{images.map((src, index) => (<img key={index} src={src} alt="" style={styles.detailImage} className="taskaccept-detail-image" />))}</div>
                             </div>
                         )}
-                        <h1 style={styles.title}>{task.title}</h1>
+                        <h1 style={styles.title} className="taskaccept-title">{task.title}</h1>
                         <div style={styles.section}>
-                            <h3 style={styles.sectionTitle}>รายละเอียดภารกิจ</h3>
-                            <p style={styles.description}>{task.description}</p>
+                            <h3 style={styles.sectionTitle} className="taskaccept-section-title">รายละเอียดภารกิจ</h3>
+                            <p style={styles.description} className="taskaccept-description">{task.description}</p>
                         </div>
-                        <div style={styles.infoGrid}>
-                            <div style={styles.infoItem}>
-                                <span style={styles.infoLabel}>ประเภท</span>
-                                <span style={styles.infoValue}>#{task.category}</span>
+                        <div style={styles.infoGrid} className="taskaccept-info-grid">
+                            <div style={styles.infoItem} className="taskaccept-info-item">
+                                <span style={styles.infoLabel} className="taskaccept-info-label">ประเภท</span>
+                                <span style={styles.infoValue} className="taskaccept-info-value">#{task.category}</span>
                             </div>
-                            <div style={styles.infoItem}>
-                                <span style={styles.infoLabel}>คณะ</span>
-                                <span style={styles.infoValue}>#{task.faculty}</span>
+                            <div style={styles.infoItem} className="taskaccept-info-item">
+                                <span style={styles.infoLabel} className="taskaccept-info-label">คณะ</span>
+                                <span style={styles.infoValue} className="taskaccept-info-value">#{task.faculty}</span>
                             </div>
-                            <div style={styles.infoItem}>
-                                <span style={styles.infoLabel}>แต้มรางวัล</span>
-                                <span style={styles.pointValue}>{task.reward_points} แต้ม</span>
+                            <div style={styles.infoItem} className="taskaccept-info-item">
+                                <span style={styles.infoLabel} className="taskaccept-info-label">แต้มรางวัล</span>
+                                <span style={styles.pointValue} className="taskaccept-point-value">{task.reward_points} แต้ม</span>
                             </div>
-                            <div style={styles.infoItem}>
-                                <span style={styles.infoLabel}>วันที่สิ้นสุด</span>
-                                <span style={styles.infoValue}>{formatDate(task.deadline)}</span>
+                            <div style={styles.infoItem} className="taskaccept-info-item">
+                                <span style={styles.infoLabel} className="taskaccept-info-label">วันที่สิ้นสุด</span>
+                                <span style={styles.infoValue} className="taskaccept-info-value">{formatDate(task.deadline)}</span>
                             </div>
                         </div>
                         <div style={styles.actionSection}>
                             {!isOwnTask ? (
-                                <button style={styles.acceptButton} onClick={handleAcceptTask} disabled={accepting}>{accepting ? 'กำลังดำเนินการ...' : 'รับภารกิจนี้'}</button>
+                                <button style={styles.acceptButton} className="taskaccept-accept-button" onClick={handleAcceptTask} disabled={accepting}>{accepting ? 'กำลังดำเนินการ...' : 'รับภารกิจนี้'}</button>
                             ) : (
                                 <p style={styles.ownTaskNote}>นี่คือภารกิจที่คุณสร้าง</p>
                             )}
@@ -542,18 +544,18 @@ const cancelTaskApplication = async () => {
                 {/* Pop-up เดียวที่ปรับเปลี่ยนเนื้อหาได้ */}
                 {showModal && (
                     <div style={styles.modalOverlay}>
-                        <div style={styles.modal}>
+                        <div style={styles.modal} className="taskaccept-modal">
                             <div style={styles.modalContent}>
-                                <div style={{ ...styles.modalIcon, backgroundColor: modalContent.type === 'error' ? '#ef4444' : modalContent.type === 'info' ? '#3b82f6' : '#10b981' }}>
+                                <div style={{ ...styles.modalIcon, backgroundColor: modalContent.type === 'error' ? '#ef4444' : modalContent.type === 'info' ? '#3b82f6' : '#10b981' }} className="taskaccept-modal-icon">
                                     {modalContent.icon}
                                 </div>
-                                <h2 style={styles.modalTitle}>{modalContent.title}</h2>
-                                <p style={styles.modalMessage} dangerouslySetInnerHTML={{ __html: modalContent.message }} />
+                                <h2 style={styles.modalTitle} className="taskaccept-modal-title">{modalContent.title}</h2>
+                                <p style={styles.modalMessage} className="taskaccept-modal-message" dangerouslySetInnerHTML={{ __html: modalContent.message }} />
                             </div>
                             {modalContent.showButtons && (
-                                <div style={styles.modalButtons}>
-                                    <button style={styles.cancelButton} onClick={() => setShowModal(false)} disabled={accepting}>ยกเลิก</button>
-                                    <button style={styles.confirmButton} onClick={confirmAcceptTask} disabled={accepting}>{accepting ? 'กำลังรับภารกิจ...' : 'ยืนยันรับภารกิจ'}</button>
+                                <div style={styles.modalButtons} className="taskaccept-modal-buttons">
+                                    <button style={styles.cancelButton} className="taskaccept-cancel-button" onClick={() => setShowModal(false)} disabled={accepting}>ยกเลิก</button>
+                                    <button style={styles.confirmButton} className="taskaccept-confirm-button" onClick={confirmAcceptTask} disabled={accepting}>{accepting ? 'กำลังรับภารกิจ...' : 'ยืนยันรับภารกิจ'}</button>
                                 </div>
                             )}
                         </div>

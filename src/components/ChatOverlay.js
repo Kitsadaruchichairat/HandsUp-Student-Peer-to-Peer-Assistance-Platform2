@@ -61,7 +61,7 @@ const ChatOverlay = () => {
       });
     };
     window.addEventListener('open-chat', handler);
-    return () => window.removeChannel('open-chat', handler);
+    return () => window.removeEventListener('open-chat', handler);
   }, []);
 
   useEffect(() => {

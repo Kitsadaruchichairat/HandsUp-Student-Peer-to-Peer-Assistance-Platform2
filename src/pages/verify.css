@@ -1,0 +1,108 @@
+/* Verify Page Responsive Styles */
+@media (max-width: 768px) {
+  .verify-wrapper {
+    padding: 16px !important;
+  }
+  
+  .verify-container {
+    max-width: 100% !important;
+    padding: 30px 20px !important;
+  }
+  
+  .verify-title {
+    font-size: 20px !important;
+  }
+  
+  .verify-subtitle {
+    font-size: 13px !important;
+  }
+  
+  .verify-input {
+    padding: 14px 12px !important;
+    font-size: 16px !important; /* ป้องกัน zoom บน iOS */
+  }
+  
+  .verify-button {
+    padding: 14px !important;
+    font-size: 16px !important;
+  }
+  
+  .verify-link {
+    font-size: 14px !important;
+  }
+  
+  .verify-modal {
+    max-width: 90% !important;
+    padding: 20px !important;
+  }
+  
+  .verify-modal-title {
+    font-size: 18px !important;
+  }
+  
+  .verify-modal-message {
+    font-size: 14px !important;
+  }
+  
+  .verify-modal-button {
+    padding: 12px 20px !important;
+    font-size: 14px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .verify-wrapper {
+    padding: 12px !important;
+  }
+  
+  .verify-container {
+    padding: 24px 16px !important;
+  }
+  
+  .verify-title {
+    font-size: 18px !important;
+  }
+  
+  .verify-subtitle {
+    font-size: 12px !important;
+  }
+  
+  .verify-input {
+    padding: 16px 14px !important;
+    font-size: 16px !important;
+  }
+  
+  .verify-button {
+    padding: 16px !important;
+    font-size: 18px !important;
+  }
+  
+  .verify-link {
+    font-size: 15px !important;
+  }
+  
+  .verify-modal {
+    width: 98% !important;
+    padding: 18px !important;
+  }
+  
+  .verify-modal-title {
+    font-size: 16px !important;
+  }
+  
+  .verify-modal-message {
+    font-size: 13px !important;
+  }
+  
+  .verify-modal-button {
+    padding: 10px 16px !important;
+    font-size: 13px !important;
+  }
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .verify-container {
+    max-width: 500px !important;
+  }
+}

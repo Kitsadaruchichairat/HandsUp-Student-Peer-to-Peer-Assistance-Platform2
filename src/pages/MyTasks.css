@@ -1,0 +1,226 @@
+/* MyTasks Page Responsive Styles */
+@media (max-width: 768px) {
+  .mytasks-container {
+    padding: 16px !important;
+  }
+  
+  .mytasks-header {
+    flex-direction: column !important;
+    text-align: center !important;
+    gap: 16px !important;
+  }
+  
+  .mytasks-title {
+    font-size: 24px !important;
+  }
+  
+  .mytasks-subtitle {
+    font-size: 14px !important;
+  }
+  
+  .mytasks-tabs {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  
+  .mytasks-tab {
+    width: 100% !important;
+    padding: 12px !important;
+    font-size: 14px !important;
+  }
+  
+  .mytasks-grid {
+    grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+  
+  .mytasks-card {
+    padding: 12px !important;
+  }
+  
+  .mytasks-card-image {
+    height: 120px !important;
+  }
+  
+  .mytasks-card-title {
+    font-size: 14px !important;
+  }
+  
+  .mytasks-card-description {
+    font-size: 12px !important;
+  }
+  
+  .mytasks-card-meta {
+    font-size: 11px !important;
+  }
+  
+  .mytasks-card-actions {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  
+  .mytasks-card-button {
+    width: 100% !important;
+    padding: 8px 12px !important;
+    font-size: 12px !important;
+  }
+  
+  .mytasks-modal {
+    width: 95% !important;
+    padding: 20px !important;
+  }
+  
+  .mytasks-modal-title {
+    font-size: 18px !important;
+  }
+  
+  .mytasks-modal-content {
+    font-size: 14px !important;
+  }
+  
+  .mytasks-modal-buttons {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  
+  .mytasks-modal-button {
+    width: 100% !important;
+    padding: 12px !important;
+  }
+  
+  .mytasks-status-badge {
+    font-size: 10px !important;
+    padding: 4px 8px !important;
+  }
+  
+  .mytasks-urgency-badge {
+    font-size: 10px !important;
+    padding: 4px 8px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .mytasks-container {
+    padding: 12px !important;
+  }
+  
+  .mytasks-header {
+    padding: 16px !important;
+  }
+  
+  .mytasks-title {
+    font-size: 20px !important;
+  }
+  
+  .mytasks-subtitle {
+    font-size: 13px !important;
+  }
+  
+  .mytasks-tab {
+    padding: 10px !important;
+    font-size: 13px !important;
+  }
+  
+  .mytasks-card {
+    padding: 10px !important;
+  }
+  
+  .mytasks-card-image {
+    height: 100px !important;
+  }
+  
+  .mytasks-card-title {
+    font-size: 13px !important;
+  }
+  
+  .mytasks-card-description {
+    font-size: 11px !important;
+  }
+  
+  .mytasks-card-meta {
+    font-size: 10px !important;
+  }
+  
+  .mytasks-card-button {
+    padding: 6px 10px !important;
+    font-size: 11px !important;
+  }
+  
+  .mytasks-modal {
+    width: 98% !important;
+    padding: 16px !important;
+  }
+  
+  .mytasks-modal-title {
+    font-size: 16px !important;
+  }
+  
+  .mytasks-modal-content {
+    font-size: 13px !important;
+  }
+  
+  .mytasks-modal-button {
+    padding: 10px !important;
+    font-size: 13px !important;
+  }
+  
+  .mytasks-status-badge {
+    font-size: 9px !important;
+    padding: 3px 6px !important;
+  }
+  
+  .mytasks-urgency-badge {
+    font-size: 9px !important;
+    padding: 3px 6px !important;
+  }
+}
+
+/* Tablet styles */
+@media (min-width: 769px) and (max-width: 1024px) {
+  .mytasks-container {
+    max-width: 1000px !important;
+  }
+  
+  .mytasks-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+}
+
+/* Empty state responsive */
+@media (max-width: 768px) {
+  .mytasks-empty {
+    padding: 40px 20px !important;
+  }
+  
+  .mytasks-empty-title {
+    font-size: 18px !important;
+  }
+  
+  .mytasks-empty-description {
+    font-size: 14px !important;
+  }
+  
+  .mytasks-empty-button {
+    padding: 12px 24px !important;
+    font-size: 14px !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .mytasks-empty {
+    padding: 30px 16px !important;
+  }
+  
+  .mytasks-empty-title {
+    font-size: 16px !important;
+  }
+  
+  .mytasks-empty-description {
+    font-size: 13px !important;
+  }
+  
+  .mytasks-empty-button {
+    padding: 10px 20px !important;
+    font-size: 13px !important;
+  }
+}

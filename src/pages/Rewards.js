@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import Navbar from '../components/Navbar'
 import supabase from '../supabaseClient'
 import shopImage from '../asset/shop.png'
+import './Rewards.css'
 
 export default function Rewards() {
   const [rewards, setRewards] = useState([])
@@ -157,7 +158,7 @@ export default function Rewards() {
     <>
       <Navbar />
       <div style={styles.page}>
-        <div style={styles.heroBanner}>
+        <div style={styles.heroBanner} className="rewards-header">
           <img
             src={shopImage}
             alt="Rewards"
@@ -165,30 +166,30 @@ export default function Rewards() {
           />
           <div style={styles.bannerContent}>
             <div style={styles.bannerText}>
-              <h1 style={styles.bannerTitle}>ร้านแลกรางวัล</h1>
-              <p style={styles.bannerSubtitle}>ใช้แต้มสะสมเพื่อแลกรางวัลจากระบบ</p>
+              <h1 style={styles.bannerTitle} className="rewards-title">ร้านแลกรางวัล</h1>
+              <p style={styles.bannerSubtitle} className="rewards-subtitle">ใช้แต้มสะสมเพื่อแลกรางวัลจากระบบ</p>
             </div>
             <div style={styles.pointsContainer}>
-              <div style={styles.pointsBox}>
+              <div style={styles.pointsBox} className="rewards-points-card">
                 <span style={styles.starIcon}>★</span>
                 <div style={styles.pointsText}>
-                  <span style={styles.pointsNumber}>{userPoints.toLocaleString()}</span>
-                  <span style={styles.pointsLabel}>แต้ม</span>
+                  <span style={styles.pointsNumber} className="rewards-points-value">{userPoints.toLocaleString()}</span>
+                  <span style={styles.pointsLabel} className="rewards-points-label">แต้ม</span>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        <div style={styles.container}>
+        <div style={styles.container} className="rewards-container">
           <div style={styles.actionBar}>
-            <button style={styles.historyBtn} onClick={handleOpenHistory}>
+            <button style={styles.historyBtn} className="rewards-history-button" onClick={handleOpenHistory}>
               ดูประวัติการแลกรางวัล
             </button>
           </div>
 
-          <div style={styles.filterSection}>
-            <div style={styles.filterBar}>
+          <div style={styles.filterSection} className="rewards-filter-bar">
+            <div style={styles.filterBar} className="rewards-filter-buttons">
               {categories.map(cat => (
                 <button
                   key={cat}
@@ -199,6 +200,7 @@ export default function Rewards() {
                     transform: filter === cat ? 'translateY(-2px)' : 'translateY(0)',
                     boxShadow: filter === cat ? '0 8px 20px rgba(25, 118, 210, 0.3)' : '0 2px 8px rgba(60,72,88,0.08)'
                   }}
+                  className="rewards-filter-button"
                   onClick={() => setFilter(cat)}
                 >
                   {cat}
@@ -218,7 +220,7 @@ export default function Rewards() {
             </div>
           )}
 
-          <div style={styles.rewardsGrid}>
+          <div style={styles.rewardsGrid} className="rewards-grid">
             {filteredRewards.length === 0 && (
               <div style={styles.emptyState}>
                 <h3 style={styles.emptyTitle}>ไม่มีรางวัลในหมวดนี้</h3>
@@ -226,20 +228,21 @@ export default function Rewards() {
               </div>
             )}
             {filteredRewards.map(r => (
-              <div key={r.id} style={styles.rewardCard}>
+              <div key={r.id} style={styles.rewardCard} className="rewards-card">
                 {r.image_url && (
                   <img
                     src={`https://plbzttdamhkttwbpwknu.supabase.co/storage/v1/object/public/images/${r.image_url}`}
                     alt={r.name}
                     style={styles.rewardImage}
+                    className="rewards-card-image"
                   />
                 )}
                 <div style={styles.cardContent}>
-                  <h3 style={styles.rewardName}>{r.name}</h3>
+                  <h3 style={styles.rewardName} className="rewards-card-title">{r.name}</h3>
                   <p style={styles.rewardSupplier}>ผู้สนับสนุน: {r.suppliers?.name}</p>
-                  <p style={styles.rewardDesc}>{r.description}</p>
+                  <p style={styles.rewardDesc} className="rewards-card-description">{r.description}</p>
                   <div style={styles.rewardMeta}>
-                    <div style={styles.pointsBadge}>
+                    <div style={styles.pointsBadge} className="rewards-card-price">
                       <span style={styles.pointsIcon}>★</span>
                       {r.points_required.toLocaleString()} แต้ม
                     </div>
@@ -253,6 +256,7 @@ export default function Rewards() {
                     opacity: r.quantity_available <= 0 ? 0.6 : 1,
                     cursor: r.quantity_available <= 0 ? 'not-allowed' : 'pointer'
                   }}
+                  className="rewards-card-button"
                   onClick={() => handleRedeem(r)}
                   disabled={r.quantity_available <= 0}
                 >
@@ -265,9 +269,9 @@ export default function Rewards() {
 
         {showInsufficientPoints && (
           <div style={styles.modalOverlay}>
-            <div style={styles.modernModal}>
+            <div style={styles.modernModal} className="rewards-modal">
               <div style={styles.modalHeader}>
-                <h3 style={styles.modalTitle}>แต้มไม่เพียงพอ</h3>
+                <h3 style={styles.modalTitle} className="rewards-modal-title">แต้มไม่เพียงพอ</h3>
                 <button
                   style={styles.closeButton}
                   onClick={() => setShowInsufficientPoints(false)}
@@ -276,11 +280,12 @@ export default function Rewards() {
                 </button>
               </div>
               <div style={styles.modalBody}>
-                <p style={styles.modalMessage}>คุณต้องการแต้มเพิ่มเติมเพื่อแลกรางวัลนี้</p>
+                <p style={styles.modalMessage} className="rewards-modal-content">คุณต้องการแต้มเพิ่มเติมเพื่อแลกรางวัลนี้</p>
               </div>
-              <div style={styles.modalFooter}>
+              <div style={styles.modalFooter} className="rewards-modal-buttons">
                 <button
                   style={styles.modalButton}
+                  className="rewards-modal-button"
                   onClick={() => setShowInsufficientPoints(false)}
                 >
                   ตกลง
@@ -292,17 +297,18 @@ export default function Rewards() {
 
         {historyOpen && (
           <div style={styles.modalOverlay}>
-            <div style={{ ...styles.modernModal, maxHeight: '90vh' }}>
-              <div style={styles.modalHeader}>
-                <h3 style={styles.modalTitle}>ประวัติการแลกรางวัล</h3>
+            <div style={{ ...styles.modernModal, maxHeight: '90vh' }} className="rewards-history-modal">
+              <div style={styles.modalHeader} className="rewards-history-header">
+                <h3 style={styles.modalTitle} className="rewards-history-title">ประวัติการแลกรางวัล</h3>
                 <button
                   style={styles.closeButton}
+                  className="rewards-history-close"
                   onClick={() => setHistoryOpen(false)}
                 >
                   ×
                 </button>
               </div>
-              <div style={{ ...styles.modalBody, maxHeight: 'calc(90vh - 80px)' }}>
+              <div style={{ ...styles.modalBody, maxHeight: 'calc(90vh - 80px)' }} className="rewards-history-content">
                 {rewardHistory.length === 0 ? (
                   <div style={styles.emptyHistory}>
                     <p style={styles.emptyHistoryText}>ยังไม่มีประวัติการแลกรางวัล</p>
@@ -313,16 +319,17 @@ export default function Rewards() {
                       <div
                         key={idx}
                         style={{ ...styles.historyItem, cursor: 'pointer' }}
+                        className="rewards-history-item"
                         onClick={() => handleOpenRewardDetails(h)}
                       >
-                        <div style={styles.historyItemContent}>
-                          <h4 style={styles.historyItemName}>{h.rewards?.name || '-'}</h4>
-                          <p style={styles.historyItemDate}>
+                        <div style={styles.historyItemContent} className="rewards-history-item-info">
+                          <h4 style={styles.historyItemName} className="rewards-history-item-title">{h.rewards?.name || '-'}</h4>
+                          <p style={styles.historyItemDate} className="rewards-history-item-date">
                             แลกเมื่อ: {new Date(h.redeemed_at).toLocaleString('th-TH')}
                           </p>
                         </div>
-                        <div style={styles.historyItemAction}>
-                           <button style={styles.detailButton}>ดูรายละเอียด</button>
+                        <div style={styles.historyItemAction} className="rewards-history-item-actions">
+                           <button style={styles.detailButton} className="rewards-history-item-button">ดูรายละเอียด</button>
                         </div>
                       </div>
                     ))}
