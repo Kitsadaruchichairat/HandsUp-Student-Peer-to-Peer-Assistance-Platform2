@@ -13,6 +13,7 @@ const ChatOverlay = () => {
   const [showTaskPopup, setShowTaskPopup] = useState(false);
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
   const chatEndRef = useRef(null);
 
   // --- Constants for styling ---
@@ -60,7 +61,7 @@ const ChatOverlay = () => {
       });
     };
     window.addEventListener('open-chat', handler);
-    return () => window.removeEventListener('open-chat', handler);
+    return () => window.removeChannel('open-chat', handler);
   }, []);
 
   useEffect(() => {
@@ -152,7 +153,7 @@ const ChatOverlay = () => {
       .subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      channel.unsubscribe(); // บรรทัดที่แก้ไข
     };
   }, [currentUserId]);
 
@@ -190,7 +191,7 @@ const ChatOverlay = () => {
       )
       .subscribe();
 
-    return () => supabase.removeChannel(channel);
+     return () => channel.unsubscribe(); // บรรทัดที่แก้ไข
   }, [currentUserId, selectedChat]);
 
   useEffect(() => {
@@ -201,16 +202,18 @@ const ChatOverlay = () => {
     }
 
     const fetchAll = async () => {
+      setIsLoading(true);
+
       const [{ data, error }, { data: cs, error: csErr }] = await Promise.all([
         supabase
           .from('tasks')
-          .select('id, title, deadline, image_urls, faculty, description, creator_id') // ⭐ เพิ่ม creator_id
+          .select('id, title, deadline, image_urls, faculty, description, creator_id')
           .eq('id', selectedChat.taskId)
           .single(),
         supabase
           .from('task_confirmations')
           .select(
-            'helper_confirmed, owner_confirmed, helper_confirmed_at, owner_confirmed_at, helper_id, task_id'
+            'helper_confirmed, creator_confirmed, helper_confirmed_at, creator_confirmed_at, helper_id, task_id'
           )
           .eq('task_id', selectedChat.taskId)
           .eq('helper_id', currentUserId)
@@ -223,6 +226,8 @@ const ChatOverlay = () => {
       } else {
         setConfirmStatus(cs || null);
       }
+      
+      setIsLoading(false);
     };
 
     fetchAll();
@@ -349,7 +354,7 @@ const ChatOverlay = () => {
 
   // --- JSX Rendering Helpers ---
   const renderMyConfirmBadge = () => {
-    const ownerDone = !!confirmStatus?.owner_confirmed;
+    const ownerDone = !!confirmStatus?.creator_confirmed;
     const baseStyle = {
       padding: '4px 10px',
       borderRadius: '9999px',
@@ -633,7 +638,7 @@ const ChatOverlay = () => {
           </div>
 
           {/* Task Details Card (ด้านบนแชท) */}
-          {selectedChat && taskDetails && (
+          {selectedChat && taskDetails && !isLoading && (
             <div
               style={{
                 background: '#f8fafc',
@@ -689,7 +694,7 @@ const ChatOverlay = () => {
                   </>
                 )}
               </div>
-
+              
               {/* ⭐ แก้ไขโค้ดส่วนนี้ ⭐ */}
               {taskDetails?.creator_id !== currentUserId && (
                 <button
