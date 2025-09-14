@@ -321,28 +321,12 @@ const ChatOverlay = () => {
         is_read: false,
       });
 
-      await supabase.from('notifications').insert([
-        {
-          user_id: currentUserId,
-          type: 'helper_confirmed',
-          title: 'ยืนยันเสร็จสิ้นภารกิจแล้ว',
-          message: `คุณได้ยืนยันเสร็จสิ้นภารกิจ "${taskDetails?.title || ''}"`,
-          task_id: selectedChat.taskId,
-          is_read: false,
-          created_at: nowISO,
-        },
-        {
-          user_id: selectedChat.partnerId,
-          type: 'helper_confirmed_request',
-          title: 'คำขอยืนยันเสร็จสิ้นภารกิจ',
-          message: `ผู้ช่วยได้ยืนยันว่าเสร็จสิ้นภารกิจ "${
-            taskDetails?.title || ''
-          }" แล้ว กรุณาตรวจสอบ`,
-          task_id: selectedChat.taskId,
-          is_read: false,
-          created_at: nowISO,
-        },
-      ]);
+      await supabase.rpc('create_notifications', {
+        helper_id: currentUserId,
+        creator_id: taskDetails?.creator_id,
+        task_id: selectedChat.taskId,
+        task_title: taskDetails?.title || '',
+      });
 
       setShowCompleteConfirm(false);
       setShowSuccessPopup(true);
