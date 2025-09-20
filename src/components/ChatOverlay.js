@@ -1,6 +1,45 @@
 import React, { useState, useEffect, useRef } from 'react';
 import supabase from '../supabaseClient';
 
+// ReportBox Component
+const ReportBox = ({ onReportUser }) => {
+  return (
+    <div
+      style={{
+        backgroundColor: '#f8f9fa', // สีเทาอ่อนให้เข้ากับธีม
+        borderTop: '1px solid #dee2e6', // เส้นคั่นบางๆ
+        color: '#6c757d', // สีเทาเข้ม
+        padding: '8px 20px',
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: '8px',
+        fontSize: '11px',
+        textAlign: 'center',
+      }}
+    >
+      <span style={{ fontWeight: '400', lineHeight: '1.3' }}>
+        หากพบพฤติกรรมที่ไม่เหมาะสม
+      </span>
+      <button
+        onClick={onReportUser}
+        style={{
+          background: 'none',
+          border: 'none',
+          color: '#dc3545', // สีแดงอ่อน
+          textDecoration: 'underline',
+          cursor: 'pointer',
+          padding: 0,
+          fontSize: '11px',
+          fontWeight: '500',
+        }}
+      >
+        รายงานผู้ใช้
+      </button>
+    </div>
+  );
+};
+
 const ChatOverlay = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [currentUserId, setCurrentUserId] = useState(null);
@@ -12,8 +51,11 @@ const ChatOverlay = () => {
   const [showCompleteConfirm, setShowCompleteConfirm] = useState(false);
   const [showTaskPopup, setShowTaskPopup] = useState(false);
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
+  const [showRewardPopup, setShowRewardPopup] = useState(false);
   const [confirmStatus, setConfirmStatus] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isCreator, setIsCreator] = useState(false);
+  const [showOwnerConfirm, setShowOwnerConfirm] = useState(false);
   const chatEndRef = useRef(null);
 
   // --- Constants for styling ---
@@ -42,6 +84,13 @@ const ChatOverlay = () => {
     } catch {
       return [value];
     }
+  };
+
+  // Handle Report User
+  const handleReportUser = () => {
+    if (!selectedChat) return;
+    alert(`รายงานผู้ใช้ ${selectedChat.username} แล้ว`);
+    // ที่นี่คุณสามารถเพิ่มโค้ดส่งรายงานไปยังเซิร์ฟเวอร์ได้
   };
 
   // --- State Variables derived from other states ---
@@ -153,7 +202,7 @@ const ChatOverlay = () => {
       .subscribe();
 
     return () => {
-      channel.unsubscribe(); // บรรทัดที่แก้ไข
+      channel.unsubscribe();
     };
   }, [currentUserId]);
 
@@ -191,7 +240,7 @@ const ChatOverlay = () => {
       )
       .subscribe();
 
-     return () => channel.unsubscribe(); // บรรทัดที่แก้ไข
+     return () => channel.unsubscribe();
   }, [currentUserId, selectedChat]);
 
   useEffect(() => {
@@ -203,11 +252,13 @@ const ChatOverlay = () => {
 
     const fetchAll = async () => {
       setIsLoading(true);
+      
+      const helperIdToQuery = isCreator ? selectedChat.partnerId : currentUserId;
 
       const [{ data, error }, { data: cs, error: csErr }] = await Promise.all([
         supabase
           .from('tasks')
-          .select('id, title, deadline, image_urls, faculty, description, creator_id')
+          .select('id, title, deadline, image_urls, faculty, description, creator_id, reward_points')
           .eq('id', selectedChat.taskId)
           .single(),
         supabase
@@ -216,17 +267,20 @@ const ChatOverlay = () => {
             'helper_confirmed, creator_confirmed, helper_confirmed_at, creator_confirmed_at, helper_id, task_id'
           )
           .eq('task_id', selectedChat.taskId)
-          .eq('helper_id', currentUserId)
+          .eq('helper_id', helperIdToQuery)
           .maybeSingle(),
       ]);
 
-      if (!error) setTaskDetails(data);
+      if (!error) {
+        setTaskDetails(data);
+        setIsCreator(data?.creator_id === currentUserId);
+      }
       if (csErr) {
         console.error(csErr);
       } else {
         setConfirmStatus(cs || null);
       }
-      
+
       setIsLoading(false);
     };
 
@@ -245,7 +299,7 @@ const ChatOverlay = () => {
         (payload) => {
           const row = payload.new || payload.old;
           if (
-            row?.helper_id === currentUserId &&
+            (row?.helper_id === currentUserId || row?.helper_id === selectedChat.partnerId) &&
             row?.task_id === selectedChat.taskId
           ) {
             setConfirmStatus(payload.new || null);
@@ -255,7 +309,7 @@ const ChatOverlay = () => {
       .subscribe();
 
     return () => supabase.removeChannel(channel);
-  }, [selectedChat, currentUserId]);
+  }, [selectedChat, currentUserId, isCreator]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -285,6 +339,7 @@ const ChatOverlay = () => {
     setShowTaskPopup(false);
     setShowCompleteConfirm(false);
     setShowSuccessPopup(false);
+    setShowRewardPopup(false);
   };
 
   const handleMarkComplete = async () => {
@@ -314,9 +369,9 @@ const ChatOverlay = () => {
         task_id: selectedChat.taskId,
         sender_id: currentUserId,
         receiver_id: selectedChat.partnerId,
-        message: `📣 ผู้ช่วยยืนยันเสร็จสิ้นภารกิจ "${
+        message: `✓ ผู้ช่วยได้แจ้งเสร็จสิ้นภารกิจ "${
           taskDetails?.title || ''
-        }" แล้ว — รอการยืนยันจากเจ้าของโพสต์`,
+        }" แล้ว`,
         created_at: nowISO,
         is_read: false,
       });
@@ -336,73 +391,132 @@ const ChatOverlay = () => {
     }
   };
 
+  const handleConfirmAsOwner = async () => {
+    try {
+        if (!currentUserId || !selectedChat?.taskId || !isCreator) return;
+        const now = new Date();
+        const nowISO = now.toISOString();
+
+        const { data: upserted, error: upErr } = await supabase
+            .from('task_confirmations')
+            .upsert(
+                {
+                    task_id: selectedChat.taskId,
+                    helper_id: selectedChat.partnerId,
+                    creator_confirmed: true,
+                    creator_confirmed_at: nowISO,
+                },
+                { onConflict: 'task_id,helper_id' }
+            )
+            .select()
+            .single();
+
+        if (upErr) throw upErr;
+        setConfirmStatus(upserted);
+        
+        // ⭐ โค้ดที่แก้ไข: เพิ่มจำนวนแต้มลงในข้อความที่ส่ง
+        await supabase.from('messages').insert({
+            task_id: selectedChat.taskId,
+            sender_id: currentUserId,
+            receiver_id: selectedChat.partnerId,
+            message: `✓ เจ้าของโพสต์ยืนยันภารกิจ "${taskDetails?.title || ''}" เสร็จสิ้นแล้วและมอบแต้ม ${taskDetails?.reward_points || 0} แต้มให้คุณ`,
+            created_at: nowISO,
+            is_read: false,
+        });
+
+        setShowOwnerConfirm(false);
+        setShowRewardPopup(true);
+
+    } catch (e) {
+        console.error(e);
+        alert('เกิดข้อผิดพลาดในการยืนยันภารกิจ');
+    }
+};
+
   // --- JSX Rendering Helpers ---
-  const renderMyConfirmBadge = () => {
-    const ownerDone = !!confirmStatus?.creator_confirmed;
+  
+  const renderStatusBadge = () => {
+    const helperDone = !!confirmStatus?.helper_confirmed;
+    const creatorDone = !!confirmStatus?.creator_confirmed;
+    const isBothDone = helperDone && creatorDone;
+
     const baseStyle = {
-      padding: '4px 10px',
-      borderRadius: '9999px',
       fontSize: 12,
       fontWeight: 700,
       whiteSpace: 'nowrap',
     };
-    if (myConfirmed && !ownerDone) {
+
+    if (isBothDone) {
       return (
         <span
           style={{
             ...baseStyle,
-            background: '#ecfeff',
-            color: '#0369a1',
-            border: '1px solid #67e8f9',
-          }}
-        >
-          ยืนยันแล้ว • รอเจ้าของโพสต์
-        </span>
-      );
-    }
-    if (myConfirmed && ownerDone) {
-      return (
-        <span
-          style={{
-            ...baseStyle,
-            background: '#dcfce7',
             color: '#166534',
-            border: '1px solid #86efac',
           }}
         >
           เสร็จสิ้นทั้งสองฝ่าย
         </span>
       );
     }
+    
+    if (isCreator) {
+      if (helperDone && !creatorDone) {
+        return (
+          <span
+            style={{
+              ...baseStyle,
+              color: '#9a3412',
+            }}
+          >
+            รอการยืนยันจากคุณ
+          </span>
+        );
+      }
+    } else { // It's a helper
+      if (helperDone && !creatorDone) {
+        return (
+          <span
+            style={{
+              ...baseStyle,
+              color: '#0369a1',
+            }}
+          >
+            ยืนยันแล้ว • รอเจ้าของโพสต์
+          </span>
+        );
+      }
+    }
+
+    // Default state: not confirmed
     return (
       <span
         style={{
           ...baseStyle,
-          background: '#fff7ed',
-          color: '#9a3412',
-          border: '1px solid #fed7aa',
+          color: '#4b5563',
         }}
       >
-        ยังไม่ยืนยัน
+        ยังไม่มีการยืนยัน
       </span>
     );
   };
-
+  
+  // ⭐ ปรับปรุงสไตล์ fixedModalStyle ให้ยืดหยุ่นขึ้น (เหมือนเดิม)
   const fixedModalStyle = {
-    backgroundColor: '#ffffff',
-    borderRadius: '18px',
-    padding: '28px',
-    width: '320px',
-    height: '250px',
-    boxShadow: '0 25px 60px rgba(0, 0, 0, 0.2)',
-    textAlign: 'center',
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingTop: '20px',
-    paddingBottom: '20px',
-  };
+  backgroundColor: '#ffffff',
+  borderRadius: '18px',
+  padding: '28px',
+  width: '380px',
+  height: '380px',
+  maxHeight: '380px', // เพิ่มบรรทัดนี้
+  overflow: 'hidden',  // เพิ่มบรรทัดนี้
+  boxShadow: '0 25px 60px rgba(0, 0, 0, 0.2)',
+  textAlign: 'center',
+  display: 'flex',
+  flexDirection: 'column',
+  justifyContent: 'center',
+  alignItems: 'center',
+  gap: '15px',
+};
 
   const modalStyles = {
     modalOverlay: {
@@ -621,86 +735,132 @@ const ChatOverlay = () => {
             </button>
           </div>
 
-          {/* Task Details Card (ด้านบนแชท) */}
+          {/* Task Details Card + ReportBox ชิดกัน */}
           {selectedChat && taskDetails && !isLoading && (
+            <>
+            <div
+                style={{
+                    background: '#f8fafc',
+                    borderRadius: '0 0 0 0', // ไม่มี border radius เพราะจะชิดกับ ReportBox
+                    padding: '12px 20px',
+                    border: '1px solid #e2e8f0',
+                    borderTop: 'none',
+                    borderBottom: 'none', // เอาขอบล่างออกเพราะจะชิดกับ ReportBox
+                    display: 'flex',
+                    gap: 12,
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                }}
+            >
+                {toArray(taskDetails.image_urls).length > 0 && (
+                    <img
+                        src={toArray(taskDetails.image_urls)[0]}
+                        alt=""
+                        style={{
+                            width: 50,
+                            height: 50,
+                            borderRadius: 8,
+                            objectFit: 'cover',
+                            flexShrink: 0,
+                        }}
+                    />
+                )}
+                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <h4
+                        style={{
+                            margin: '0',
+                            fontSize: 14,
+                            fontWeight: 600,
+                            color: '#374151',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                        }}
+                    >
+                        {taskDetails.title}
+                    </h4>
+                    <p style={{ margin: 0, fontSize: 12, color: '#6b7280' }}>
+                        กำหนดส่ง: {formatDate(taskDetails.deadline)}
+                    </p>
+                    <p style={{ margin: '0', fontSize: 12, color: '#6b7280' }}>
+                        สถานะ: {renderStatusBadge()}
+                    </p>
+                </div>
+                {/* ปุ่ม/สถานะสำหรับเจ้าของภารกิจ */}
+                {isCreator && (
+                    <>
+                        {confirmStatus?.helper_confirmed && !confirmStatus?.creator_confirmed && (
+                            <button
+                                onClick={() => setShowOwnerConfirm(true)}
+                                style={{
+                                    padding: '6px 12px',
+                                    borderRadius: 9999,
+                                    border: `1px solid ${primaryGreen}`,
+                                    backgroundColor: primaryGreen,
+                                    color: '#fff',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                    whiteSpace: 'nowrap',
+                                }}
+                            >
+                                ยืนยันภารกิจ
+                            </button>
+                        )}
+                        {confirmStatus?.creator_confirmed && (
+                            <button
+                                style={{
+                                    padding: '6px 12px',
+                                    borderRadius: 9999,
+                                    border: `1px solid ${primaryGreen}`,
+                                    backgroundColor: primaryGreen,
+                                    color: '#fff',
+                                    fontSize: 12,
+                                    fontWeight: 700,
+                                    cursor: 'default',
+                                    whiteSpace: 'nowrap',
+                                }}
+                                disabled
+                            >
+                                ยืนยันแล้ว
+                            </button>
+                        )}
+                    </>
+                )}
+                {/* ปุ่มสำหรับผู้ช่วย */}
+                {!isCreator && (
+                    <button
+                        onClick={() => setShowTaskPopup(true)}
+                        style={{
+                            padding: '6px 12px',
+                            borderRadius: 9999,
+                            border: `1px solid ${primaryGreen}`,
+                            backgroundColor: primaryGreen,
+                            color: '#fff',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: myConfirmed ? 'default' : 'pointer',
+                            whiteSpace: 'nowrap',
+                            transition: 'background-color 0.2s',
+                        }}
+                        disabled={myConfirmed}
+                    >
+                        {myConfirmed ? 'ยืนยันแล้ว' : 'แจ้งเสร็จสิ้นภารกิจ'}
+                    </button>
+                )}
+            </div>
+            
+            {/* ReportBox ชิดกับ Task Details */}
             <div
               style={{
-                background: '#f8fafc',
-                borderRadius: '0 0 12px 12px',
-                padding: '12px 20px',
                 border: '1px solid #e2e8f0',
-                borderTop: 'none',
-                display: 'flex',
-                gap: 12,
-                alignItems: 'center',
+                borderTop: 'none', // เอาเส้นคั่นออก
+                borderRadius: '0 0 12px 12px',
               }}
             >
-              {toArray(taskDetails.image_urls).length > 0 && (
-                <img
-                  src={toArray(taskDetails.image_urls)[0]}
-                  alt=""
-                  style={{
-                    width: 50,
-                    height: 50,
-                    borderRadius: 8,
-                    objectFit: 'cover',
-                    flexShrink: 0,
-                  }}
-                />
-              )}
-
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <h4
-                  style={{
-                    margin: '0 0 4px 0',
-                    fontSize: 14,
-                    fontWeight: 600,
-                    color: '#374151',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {taskDetails.title}
-                </h4>
-                <p style={{ margin: 0, fontSize: 12, color: '#6b7280' }}>
-                  กำหนดส่ง: {formatDate(taskDetails.deadline)}
-                </p>
-
-                {lastCompleteAt && (
-                  <>
-                    <p style={{ margin: 0, fontSize: 12, color: primaryGreen }}>
-                      ✅ ยืนยันแล้วเมื่อ {formatDate(lastCompleteAt)}
-                    </p>
-                    <p style={{ margin: '4px 0 0 0', fontSize: 12, color: '#6b7280' }}>
-                      สถานะ: รอการยืนยันจากเจ้าของโพสต์
-                    </p>
-                  </>
-                )}
-              </div>
-              
-              {/* ⭐ แก้ไขโค้ดส่วนนี้ ⭐ */}
-              {taskDetails?.creator_id !== currentUserId && (
-                <button
-                  onClick={() => setShowTaskPopup(true)}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: 9999,
-                    border: `1px solid ${primaryGreen}`,
-                    backgroundColor: primaryGreen,
-                    color: '#fff',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: myConfirmed ? 'default' : 'pointer',
-                    whiteSpace: 'nowrap',
-                    transition: 'background-color 0.2s',
-                  }}
-                  disabled={myConfirmed}
-                >
-                  {myConfirmed ? 'ยืนยันแล้ว' : 'แจ้งเสร็จสิ้นภารกิจ'}
-                </button>
-              )}
+              <ReportBox onReportUser={handleReportUser} />
             </div>
+            </>
           )}
 
           {/* Content */}
@@ -753,6 +913,9 @@ const ChatOverlay = () => {
                   )}
                   <div ref={chatEndRef} />
                 </div>
+
+                {/* ReportBox Component - วางไว้ที่นี่แทน */}
+                {/* ReportBox จะไม่แสดงใน selectedChat แล้ว */}
 
                 <div style={{ display: 'flex', marginTop: '12px', gap: '8px' }}>
                   <input
@@ -887,8 +1050,9 @@ const ChatOverlay = () => {
                   <div
                     style={{
                       marginTop: 8,
-                      display: 'grid',
-                      rowGap: 6,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
                       fontSize: 14,
                       color: '#374151',
                     }}
@@ -908,7 +1072,7 @@ const ChatOverlay = () => {
                         <b>{formatDate(lastCompleteAt)}</b>
                       </div>
                     )}
-                    <div>สถานะ: {renderMyConfirmBadge()}</div>
+                    <div>สถานะ: {renderStatusBadge()}</div>
                   </div>
                 </div>
                 {!myConfirmed && taskDetails?.creator_id !== currentUserId && (
@@ -946,8 +1110,6 @@ const ChatOverlay = () => {
               </div>
             </div>
           )}
-
-          {/* ป๊อปอัพยืนยัน */}
           {showCompleteConfirm && (
             <div style={modalStyles.modalOverlay}>
               <div style={fixedModalStyle} onClick={(e) => e.stopPropagation()}>
@@ -977,8 +1139,41 @@ const ChatOverlay = () => {
               </div>
             </div>
           )}
+          
+          {showOwnerConfirm && (
+            <div style={modalStyles.modalOverlay}>
+              <div style={fixedModalStyle} onClick={(e) => e.stopPropagation()}>
+                <div style={modalStyles.modalHeader}>
+                  <div style={{ ...modalStyles.modalIcon, backgroundColor: primaryGreen }}>
+                    ✓
+                  </div>
+                  <h3 style={modalStyles.modalTitle}>ยืนยันและมอบแต้ม</h3>
+                </div>
+                {/* นี่คือส่วนที่แก้ไขข้อความ */}
+                <p style={modalStyles.modalMessage}>
+                  คุณต้องการยืนยันว่าภารกิจ "{taskDetails?.title}" ได้เสร็จสิ้นแล้วใช่หรือไม่? การยืนยันนี้จะทำให้คุณมอบแต้มให้กับผู้ช่วยในภารกิจนี้
+                </p>
+                <div style={modalStyles.modalButtonGroup}>
+                  <button
+                    onClick={() => setShowOwnerConfirm(false)}
+                    style={modalStyles.modalCancelButton}
+                  >
+                    ยกเลิก
+                  </button>
+                  <button
+                    onClick={handleConfirmAsOwner}
+                    style={{
+                      ...modalStyles.modalConfirmButton,
+                      background: primaryGreen,
+                    }}
+                  >
+                    ยืนยัน
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
-          {/* ป๊อปอัพ "ยืนยันสำเร็จ" */}
           {showSuccessPopup && (
             <div style={modalStyles.modalOverlay}>
               <div style={fixedModalStyle} onClick={(e) => e.stopPropagation()}>
@@ -1003,6 +1198,43 @@ const ChatOverlay = () => {
                     ตกลง
                   </button>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* ป๊อปอัพมอบแต้มใหม่สำหรับเจ้าของโพสต์ (แก้ไขขนาดและข้อความแต้ม) */}
+          {showRewardPopup && (
+            <div style={modalStyles.modalOverlay}>
+              <div style={fixedModalStyle} onClick={(e) => e.stopPropagation()}>
+                <div style={modalStyles.modalHeader}>
+                  <div style={{ ...modalStyles.modalIcon, backgroundColor: primaryGreen }}>
+                    ✓
+                  </div>
+                  <h3 style={modalStyles.modalTitle}>ส่งมอบแต้มสำเร็จ</h3>
+                </div>
+                {/* นี่คือส่วนที่แก้ไข */}
+                <p style={{
+                    fontSize: '15px',
+                    color: '#4b5563',
+                    lineHeight: '1.5',
+                    textAlign: 'center',
+                    fontWeight: 600,
+                    margin: '0',
+                    whiteSpace: 'pre-line' // ⭐ เพิ่ม white-space เพื่อให้ขึ้นบรรทัดได้
+                }}>
+                    คุณยืนยันว่าภารกิจ "{taskDetails?.title}" ได้เสร็จสิ้นเรียบร้อยแล้ว{"\n"}
+                    <span style={{ fontSize: '18px', color: '#1f2937' }}>
+                        + {taskDetails?.reward_points || 0} แต้ม
+                    </span>
+                </p>
+                <button
+                    onClick={() => {
+                      setShowRewardPopup(false);
+                    }}
+                    style={modalStyles.modalSuccessButton}
+                  >
+                    ตกลง
+                  </button>
               </div>
             </div>
           )}
