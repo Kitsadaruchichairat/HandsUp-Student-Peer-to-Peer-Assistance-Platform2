@@ -15,7 +15,8 @@ import AdminReport from './pages/AdminReport';
 import EditPost from './pages/EditPost';
 import MyTasks from './pages/MyTasks';
 import TaskAccept from './pages/TaskAccept';
-import ChatOverlay from './components/ChatOverlay'; // เพิ่มบรรทัดนี้
+import ChatOverlay from './components/ChatOverlay';
+import AdminUsers from './pages/AdminUsers';
 
 export default function App() {
   return (
@@ -39,6 +40,7 @@ export default function App() {
         {/* Routes ที่ใช้ AdminLayout และมี Sidebar */}
         <Route element={<AdminLayout />}>
           <Route path="/HomeAdmin" element={<AdminHome />} />
+          <Route path="/admin/users" element={<AdminUsers />} />
           <Route path="/admin/rewards" element={<AdminRewards />} />
           <Route path="/admin/report" element={<AdminReport />} />
         </Route>

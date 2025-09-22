@@ -3,6 +3,7 @@ import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
 import { useNavigate } from 'react-router-dom';
 import TaskDetailsModal from "../components/TaskDetailsModal";
+import { GoAlert } from 'react-icons/go';
 import './Home.css';
 
 
@@ -33,6 +34,9 @@ export default function Home() {
     const [filterUrgency, setFilterUrgency] = useState("ทุกสถานะ");
     const [sortOption, setSortOption] = useState("ล่าสุด");
     const [sortBy, setSortBy] = useState("created_at");
+    // ⭐ State ใหม่สำหรับระบบ Report
+    const [showReportSuccessPopup, setShowReportSuccessPopup] = useState(false);
+    const [reportOtherText, setReportOtherText] = useState('');
 
 
 const fetchCurrentApplicants = async (taskId) => {
@@ -303,79 +307,85 @@ const fetchCurrentApplicants = async (taskId) => {
             return Array.isArray(parsed) ? parsed : [v];
         } catch { return [v]; }
     };
-
+    
+    // ⭐ ฟังก์ชันใหม่สำหรับเปิด Pop-up รายงาน
     const handleOpenReport = (taskId) => {
-        setReportTaskId(taskId);
-        setShowReportModal(true);
-        setReportReason('');
-        setReportStatus('');
+      setReportTaskId(taskId);
+      setShowReportModal(true);
+      setReportReason('');
+      setReportOtherText('');
     };
 
+    // ⭐ แก้ไขฟังก์ชัน handleSubmitReport
     const handleSubmitReport = async () => {
         if (isUserAdmin) {
-            setReportStatus('ผู้ดูแลระบบไม่สามารถรายงานปัญหาได้');
-            setTimeout(() => setShowReportModal(false), 2000);
+            alert('ผู้ดูแลระบบไม่สามารถรายงานปัญหาได้');
+            setShowReportModal(false);
             return;
         }
 
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        const finalReason = reportReason ? reportReason : (reportOtherText.trim() || 'เหตุผลอื่น ๆ');
 
-        if (sessionError || !sessionData?.session) {
-            setReportStatus('กรุณาล็อกอินใหม่');
-            console.error('Session error or not found:', sessionError);
+        if (!finalReason) {
+            alert('กรุณาเลือกหรือระบุเหตุผลในการรายงาน');
             return;
         }
+        
+        try {
+            const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+            if (sessionError || !sessionData?.session) {
+                alert('กรุณาล็อกอินใหม่');
+                throw new Error('Session error or not found.');
+            }
+            const reporterAuthId = sessionData.session.user.id;
+            
+            const { data: taskData, error: taskError } = await supabase
+                .from('tasks')
+                .select('creator_id')
+                .eq('id', reportTaskId)
+                .single();
 
-        const reporterAuthId = sessionData.session.user.id;
+            if (taskError || !taskData) {
+                alert('ไม่พบภารกิจที่ต้องการรายงาน');
+                throw new Error('Task not found.');
+            }
+            const reportedUserIdFromTask = taskData.creator_id;
+            
+            const { data: reporterUserData, error: reporterUserError } = await supabase
+                .from('users')
+                .select('id')
+                .eq('auth_id', reporterAuthId)
+                .single();
 
-        const { data: taskData, error: taskError } = await supabase
-            .from('tasks')
-            .select('creator_id')
-            .eq('id', reportTaskId)
-            .single();
+            if (reporterUserError || !reporterUserData) {
+                alert('ผู้รายงานไม่พบในระบบ');
+                throw new Error('Reporter not found in public.users table.');
+            }
+            
+            const { error: insertError } = await supabase.from('reports').insert({
+                reporter_id: reporterUserData.id,
+                reported_user_id: reportedUserIdFromTask,
+                reported_task_id: reportTaskId,
+                reason: finalReason,
+                status: 'pending',
+                created_at: new Date().toISOString()
+            });
 
-        if (taskError || !taskData) {
-            setReportStatus('ไม่พบภารกิจที่ต้องการรายงาน');
-            console.error('Error fetching task data:', taskError);
-            return;
-        }
+            if (insertError) {
+                console.error('Error inserting report:', insertError);
+                throw new Error('เกิดข้อผิดพลาดในการส่งรายงาน');
+            }
+            
+            setShowReportModal(false);
+            setShowReportSuccessPopup(true);
 
-        const reportedUserIdFromTask = taskData.creator_id;
-
-        const { data: reporterUserData, error: reporterUserError } = await supabase
-            .from('users')
-            .select('id')
-            .eq('auth_id', reporterAuthId)
-            .single();
-
-        if (reporterUserError || !reporterUserData) {
-            setReportStatus('ผู้รายงานไม่พบในระบบ');
-            console.error('Reporter not found in public.users table:', reporterUserError);
-            return;
-        }
-
-        const finalReporterId = reporterUserData.id;
-        const finalReportedUserId = reportedUserIdFromTask;
-
-        const { error: insertError } = await supabase.from('reports').insert({
-            reporter_id: finalReporterId,
-            reported_user_id: finalReportedUserId,
-            reported_task_id: reportTaskId,
-            reason: reportReason,
-            status: 'pending',
-            created_at: new Date().toISOString()
-        });
-
-        if (insertError) {
-            console.error('Error inserting report:', insertError);
-            setReportStatus('เกิดข้อผิดพลาดในการส่งรายงาน');
-        } else {
-            setReportStatus('ส่งรายงานสำเร็จ');
-            setTimeout(() => setShowReportModal(false), 1200);
+        } catch (err) {
+            console.error('An unexpected error occurred:', err);
+            alert(err.message);
         }
     };
-
-    // ฟังก์ชันสำหรับรับภารกิจ
+    
+    // ⭐ ฟังก์ชันสำหรับรับภารกิจ (โค้ดเดิม)
     const handleAcceptTask = (taskId, taskTitle) => {
         if (!currentUserId) {
             alert('กรุณาเข้าสู่ระบบก่อนรับภารกิจ');
@@ -577,7 +587,7 @@ const fetchCurrentApplicants = async (taskId) => {
                                                     style={styles.dotBtn}
                                                     onClick={() => handleOpenReport(task.id)}
                                                 >
-                                                    <span style={{ fontSize: 22, color: '#b91c1c' }}>⚠️</span>
+                                                    <GoAlert size={22} color="#b91c1c" /> {/* ✅ เปลี่ยนเป็นไอคอน GoAlert */}
                                                 </button>
                                             )}
 
@@ -721,78 +731,134 @@ const fetchCurrentApplicants = async (taskId) => {
                 )}
 
                 {showReportModal && (
-                    <div style={styles.popupOverlay}>
-                        <div style={{ ...styles.popup, maxWidth: '420px', padding: '32px 28px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-                                <span style={{ fontSize: '24px' }}>⚠️</span>
-                                <h2 style={{ margin: 0, fontSize: '20px', fontWeight: '700', color: '#0f172a' }}>รายงานปัญหาเกี่ยวกับภารกิจ</h2>
+                    <div style={modalStyles.modalOverlay}>
+                        <div
+                            style={{
+                                ...modalStyles.modal,
+                                maxWidth: '500px',
+                                padding: '20px',
+                                textAlign: 'left',
+                            }}
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <h3 style={{ ...modalStyles.modalTitle, marginBottom: 0 }}>
+                                    กรุณาเลือกเหตุผล
+                                </h3>
+                                <button
+                                    onClick={() => {
+                                        setShowReportModal(false);
+                                        setReportReason('');
+                                    }}
+                                    style={{
+                                        background: 'none',
+                                        border: 'none',
+                                        fontSize: '24px',
+                                        cursor: 'pointer',
+                                        color: '#6b7280',
+                                        padding: 0,
+                                    }}
+                                >
+                                    ✕
+                                </button>
                             </div>
-                            <textarea
+                            <div
                                 style={{
-                                    width: '100%',
-                                    minHeight: 80,
-                                    marginBottom: 20,
-                                    borderRadius: 12,
-                                    border: '2px solid #e2e8f0',
-                                    padding: '12px 16px',
-                                    fontSize: '14px',
-                                    fontFamily: 'Inter, sans-serif',
-                                    resize: 'vertical',
-                                    outline: 'none',
-                                    transition: 'border-color 0.2s ease',
-                                    boxSizing: 'border-box'
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '10px',
+                                    marginTop: '20px',
                                 }}
-                                placeholder="กรุณาอธิบายปัญหาที่พบ (เช่น เนื้อหาไม่เหมาะสม, ข้อมูลผิดพลาด, หรือละเมิดกฎระเบียบ)"
-                                value={reportReason}
-                                onChange={e => setReportReason(e.target.value)}
-                                onFocus={e => e.target.style.borderColor = '#3b82f6'}
-                                onBlur={e => e.target.style.borderColor = '#e2e8f0'}
-                            />
-                            <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+                            >
+                                {/* รายการเหตุผลหลัก */}
                                 <button
+                                    onClick={() => setReportReason('เนื้อหาไม่เหมาะสมหรือผิดกฎหมาย')}
                                     style={{
-                                        ...styles.closeButton,
-                                        background: '#f1f5f9',
-                                        color: '#475569',
-                                        border: '1px solid #e2e8f0',
-                                        borderRadius: '10px',
-                                        padding: '10px 20px',
-                                        fontWeight: '600',
-                                        fontSize: '14px'
+                                        ...reportModalButtonStyles.primary,
+                                        fontWeight: reportReason === 'เนื้อหาไม่เหมาะสมหรือผิดกฎหมาย' ? 'bold' : 'normal',
                                     }}
-                                    onClick={() => setShowReportModal(false)}
                                 >
-                                    ยกเลิก
+                                    เนื้อหาไม่เหมาะสมหรือผิดกฎหมาย
                                 </button>
                                 <button
+                                    onClick={() => setReportReason('การหลอกลวงหรือข้อมูลเท็จ')}
                                     style={{
-                                        ...styles.button,
-                                        background: '#dc2626',
-                                        borderRadius: '10px',
-                                        padding: '10px 24px',
-                                        fontWeight: '600',
-                                        fontSize: '14px',
-                                        boxShadow: '0 4px 12px rgba(220, 38, 38, 0.25)'
+                                        ...reportModalButtonStyles.primary,
+                                        fontWeight: reportReason === 'การหลอกลวงหรือข้อมูลเท็จ' ? 'bold' : 'normal',
                                     }}
-                                    onClick={handleSubmitReport}
                                 >
-                                    ส่งรายงาน
+                                    การหลอกลวงหรือข้อมูลเท็จ
+                                </button>
+                                <button
+                                    onClick={() => setReportReason('สแปม หรือโพสต์ซ้ำ ๆ รบกวนระบบ')}
+                                    style={{
+                                        ...reportModalButtonStyles.primary,
+                                        fontWeight: reportReason === 'สแปม หรือโพสต์ซ้ำ ๆ รบกวนระบบ' ? 'bold' : 'normal',
+                                    }}
+                                >
+                                    สแปม หรือโพสต์ซ้ำ ๆ รบกวนระบบ
+                                </button>
+                                <button
+                                    onClick={() => setReportReason('โฆษณา/โปรโมตสิ่งที่ไม่เกี่ยวข้องกับระบบ HandsUp')}
+                                    style={{
+                                        ...reportModalButtonStyles.primary,
+                                        fontWeight: reportReason === 'โฆษณา/โปรโมตสิ่งที่ไม่เกี่ยวข้องกับระบบ HandsUp' ? 'bold' : 'normal',
+                                    }}
+                                >
+                                    โฆษณา/โปรโมตสิ่งที่ไม่เกี่ยวข้องกับระบบ HandsUp
+                                </button>
+                                <textarea
+                                    value={reportOtherText}
+                                    onChange={(e) => {
+                                        setReportOtherText(e.target.value);
+                                        setReportReason(''); // เคลียร์เหตุผลจากปุ่มเมื่อเริ่มพิมพ์
+                                    }}
+                                    placeholder="เหตุผลอื่น ๆ (โปรดระบุ)"
+                                    rows="3"
+                                    style={reportModalButtonStyles.textarea}
+                                />
+                                <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', marginTop: '16px' }}>
+                                    <button
+                                        style={reportModalButtonStyles.cancel}
+                                        onClick={() => setShowReportModal(false)}
+                                    >
+                                        ยกเลิก
+                                    </button>
+                                    <button
+                                        style={reportModalButtonStyles.submit}
+                                        onClick={handleSubmitReport}
+                                    >
+                                        ส่งรายงาน
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+                
+                {/* ⭐ โค้ดใหม่: Pop-up รายงานสำเร็จ */}
+                {showReportSuccessPopup && (
+                    <div style={modalStyles.modalOverlay}>
+                        <div style={fixedModalStyle} onClick={(e) => e.stopPropagation()}>
+                            <div style={modalStyles.modalHeader}>
+                                <div style={{ ...modalStyles.modalIcon, backgroundColor: '#10b981' }}>
+                                    ✓
+                                </div>
+                                <h3 style={modalStyles.modalTitle}>รายงานสำเร็จ</h3>
+                            </div>
+                            <p style={modalStyles.modalMessage}>
+                                ระบบได้รับรายงานของคุณแล้ว
+                                <br />
+                                และจะดำเนินการตรวจสอบโดยเร็วที่สุด
+                            </p>
+                            <div style={modalStyles.modalButtonGroup}>
+                                <button
+                                    onClick={() => setShowReportSuccessPopup(false)}
+                                    style={modalStyles.modalSuccessButton}
+                                >
+                                    ตกลง
                                 </button>
                             </div>
-                            {reportStatus && (
-                                <div style={{
-                                    color: reportStatus === 'ส่งรายงานสำเร็จ' ? '#16a34a' : '#dc2626',
-                                    marginTop: 16,
-                                    padding: '12px 16px',
-                                    background: reportStatus === 'ส่งรายงานสำเร็จ' ? '#f0fdf4' : '#fef2f2',
-                                    borderRadius: '8px',
-                                    fontSize: '14px',
-                                    fontWeight: '500',
-                                    textAlign: 'center'
-                                }}>
-                                    {reportStatus}
-                                </div>
-                            )}
                         </div>
                     </div>
                 )}
@@ -1089,4 +1155,154 @@ const styles = {
         fontSize: "14px"
     }
 
+};
+
+const modalStyles = {
+    modalOverlay: {
+      position: 'fixed',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: 'rgba(0, 0, 0, 0.5)',
+      display: 'flex',
+      justifyContent: 'center',
+      alignItems: 'center',
+      zIndex: 10000,
+      backdropFilter: 'blur(4px)',
+    },
+    modal: {
+      backgroundColor: '#ffffff',
+      borderRadius: '18px',
+      padding: '28px',
+      maxWidth: '380px',
+      width: '90%',
+      boxShadow: '0 25px 60px rgba(0, 0, 0, 0.2)',
+      textAlign: 'center',
+    },
+    modalHeader: {
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      marginBottom: '10px',
+    },
+    modalIcon: {
+      width: '55px',
+      height: '55px',
+      borderRadius: '50%',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      fontSize: '24px',
+      marginBottom: '14px',
+      color: '#ffffff',
+    },
+    modalTitle: {
+      fontSize: '19px',
+      fontWeight: '700',
+      color: '#1f2937',
+      margin: 0,
+    },
+    modalMessage: {
+      fontSize: '15px',
+      color: '#6b7280',
+      marginBottom: '15px',
+      lineHeight: '1.5',
+      textAlign: 'center',
+    },
+    modalButtonGroup: {
+      display: 'flex',
+      gap: '10px',
+      justifyContent: 'center',
+      width: '100%',
+    },
+    modalCancelButton: {
+      padding: '10px 16px',
+      borderRadius: '8px',
+      border: '1px solid #d1d5db',
+      background: '#fff',
+      cursor: 'pointer',
+      color: '#374151',
+      fontFamily: 'inherit',
+    },
+    modalConfirmButton: {
+      padding: '10px 16px',
+      borderRadius: '8px',
+      border: '0',
+      background: '#0ea5e9',
+      color: '#fff',
+      fontWeight: '700',
+      cursor: 'pointer',
+      fontFamily: 'inherit',
+    },
+    modalSuccessButton: {
+      padding: '10px 16px',
+      borderRadius: '10px',
+      border: 'none',
+      background: '#10b981',
+      color: '#fff',
+      cursor: 'pointer',
+      fontWeight: '700',
+      fontFamily: 'inherit',
+    },
+};
+
+const reportModalButtonStyles = {
+  primary: {
+    padding: '12px 16px',
+    borderRadius: '10px',
+    background: '#fff', 
+    border: '1px solid #e5e7eb',
+    color: '#1f2937',
+    fontSize: '15px',
+    fontWeight: '600',
+    textAlign: 'left',
+    width: '100%',
+    cursor: 'pointer',
+    transition: 'background-color 0.2s',
+  },
+  textarea: {
+    width: '100%',
+    padding: '10px',
+    borderRadius: '8px',
+    border: '1px solid #d1d5db',
+    fontSize: '15px',
+    boxSizing: 'border-box',
+  },
+  cancel: {
+    padding: '10px 16px',
+    borderRadius: '8px',
+    border: '1px solid #d1d5db',
+    background: '#fff',
+    cursor: 'pointer',
+    color: '#374151',
+    fontWeight: '600',
+  },
+  submit: {
+    flex: 1,
+    padding: '10px 16px',
+    borderRadius: '8px',
+    border: 'none',
+    background: '#dc2626',
+    color: '#fff',
+    fontWeight: '700',
+    cursor: 'pointer',
+  },
+};
+
+const fixedModalStyle = {
+    backgroundColor: '#ffffff',
+    borderRadius: '18px',
+    padding: '28px',
+    width: '380px',
+    height: '380px',
+    maxHeight: '380px',
+    overflow: 'hidden',
+    boxShadow: '0 25px 60px rgba(0, 0, 0, 0.2)',
+    textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: '15px',
 };

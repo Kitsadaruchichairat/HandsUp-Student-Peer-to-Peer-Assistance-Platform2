@@ -58,6 +58,18 @@ const ChatOverlay = () => {
   const [showOwnerConfirm, setShowOwnerConfirm] = useState(false);
   const chatEndRef = useRef(null);
 
+  // ⭐ State ใหม่สำหรับระบบ Report
+  const [showReportModal, setShowReportModal] = useState(false);
+  const [reportStep, setReportStep] = useState(1); // 1: เหตุผลหลัก, 2: เหตุผลย่อย
+  const [reportReason, setReportReason] = useState('');
+  const [reportSubReason, setReportSubReason] = useState('');
+  const [reportCustomText, setReportCustomText] = useState('');
+  const [isSubmittingReport, setIsSubmittingReport] = useState(false);
+
+  // ⭐ เพิ่ม State ใหม่เพื่อแสดงป๊อปอัพสำเร็จหลังการรายงาน
+  const [showReportSuccessPopup, setShowReportSuccessPopup] = useState(false);
+
+
   // --- Constants for styling ---
   const primaryGreen = '#10b981';
 
@@ -86,12 +98,87 @@ const ChatOverlay = () => {
     }
   };
 
-  // Handle Report User
-  const handleReportUser = () => {
-    if (!selectedChat) return;
-    alert(`รายงานผู้ใช้ ${selectedChat.username} แล้ว`);
-    // ที่นี่คุณสามารถเพิ่มโค้ดส่งรายงานไปยังเซิร์ฟเวอร์ได้
+  // ⭐ Handler ใหม่สำหรับระบบ Report
+  const handleOpenReportModal = () => {
+    setShowReportModal(true);
+    setReportStep(1);
+    setReportReason('');
+    setReportSubReason('');
+    setReportCustomText('');
   };
+
+  const handleSelectReportReason = (reason) => {
+    setReportReason(reason);
+    if (reason === 'อื่นๆ') {
+      setReportStep(2);
+      setReportSubReason('');
+      setReportCustomText('');
+    } else {
+      // ไม่ต้องทำอะไร รอให้กดปุ่มส่งรายงาน
+    }
+  };
+
+  const handleSelectReportSubReason = (subReason) => {
+    setReportSubReason(subReason);
+  };
+  
+  // ⭐ โค้ดที่ได้รับการแก้ไข: เพิ่มการบันทึกข้อมูลลงในตาราง 'user_reports'
+  const handleFinalReportSubmission = async (finalReason) => {
+    if (isSubmittingReport) return;
+    setIsSubmittingReport(true);
+    
+    let fullReason = finalReason || reportReason;
+    if (reportSubReason && reportSubReason !== 'เหตุผลอื่น ๆ (โปรดระบุ)') {
+      fullReason = `${fullReason} - ${reportSubReason}`;
+    }
+    if (reportCustomText) {
+      fullReason = `${fullReason} - ${reportCustomText}`;
+    }
+
+    if (!fullReason.trim()) {
+      alert('กรุณาเลือกหรือระบุเหตุผลในการรายงาน');
+      setIsSubmittingReport(false);
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('user_reports')
+        .insert([
+          {
+            reporter_id: currentUserId,
+            reported_user_id: selectedChat.partnerId,
+            task_id: selectedChat.taskId,
+            reason: fullReason,
+            status: 'pending', // ตั้งค่าสถานะเริ่มต้น
+          },
+        ]);
+
+      if (error) {
+        console.error('Error submitting report:', error);
+        alert('ไม่สามารถส่งรายงานได้ โปรดลองอีกครั้ง');
+        setIsSubmittingReport(false);
+        return;
+      }
+      
+      console.log('Report successfully submitted:', data);
+
+      // แสดง Pop-up สำเร็จหลังจากบันทึกข้อมูลเรียบร้อยแล้ว
+      setShowReportSuccessPopup(true);
+
+    } catch (e) {
+      console.error('An unexpected error occurred:', e);
+      alert('เกิดข้อผิดพลาดในการส่งรายงาน');
+    } finally {
+      setIsSubmittingReport(false);
+      setShowReportModal(false);
+      setReportStep(1);
+      setReportReason('');
+      setReportSubReason('');
+      setReportCustomText('');
+    }
+  };
+  
 
   // --- State Variables derived from other states ---
   const myConfirmed = !!confirmStatus?.helper_confirmed;
@@ -413,6 +500,26 @@ const ChatOverlay = () => {
 
         if (upErr) throw upErr;
         setConfirmStatus(upserted);
+
+        // ⭐ โค้ดที่แก้ไขใหม่: เรียกใช้ Supabase Function (RPC)
+        try {
+            // สมมติว่าคุณสร้างฟังก์ชันชื่อ 'update_helper_points' ใน Supabase
+            const { error: rpcError } = await supabase.rpc('update_helper_points', {
+                p_task_id: selectedChat.taskId, // ส่ง Task ID ไปด้วยเพื่อตรวจสอบสิทธิ์
+                p_helper_id: selectedChat.partnerId,
+                p_reward_points: taskDetails?.reward_points || 0,
+            });
+
+            if (rpcError) {
+                console.error('Error calling RPC function:', rpcError);
+                throw new Error('ไม่สามารถอัปเดตคะแนนได้');
+            }
+
+            console.log(`Successfully updated points via RPC for helper ${selectedChat.partnerId}`);
+        } catch (pointsUpdateError) {
+            console.error('Failed to update points:', pointsUpdateError);
+            alert('อัปเดตคะแนนไม่สำเร็จ: ' + pointsUpdateError.message);
+        }
         
         // ⭐ โค้ดที่แก้ไข: เพิ่มจำนวนแต้มลงในข้อความที่ส่ง
         await supabase.from('messages').insert({
@@ -500,23 +607,23 @@ const ChatOverlay = () => {
     );
   };
   
-  // ⭐ ปรับปรุงสไตล์ fixedModalStyle ให้ยืดหยุ่นขึ้น (เหมือนเดิม)
+  // ⭐ ปรับปรุงสไตล์ fixedModalStyle ให้ยืดหยุ่นขึ้น
   const fixedModalStyle = {
-  backgroundColor: '#ffffff',
-  borderRadius: '18px',
-  padding: '28px',
-  width: '380px',
-  height: '380px',
-  maxHeight: '380px', // เพิ่มบรรทัดนี้
-  overflow: 'hidden',  // เพิ่มบรรทัดนี้
-  boxShadow: '0 25px 60px rgba(0, 0, 0, 0.2)',
-  textAlign: 'center',
-  display: 'flex',
-  flexDirection: 'column',
-  justifyContent: 'center',
-  alignItems: 'center',
-  gap: '15px',
-};
+    backgroundColor: '#ffffff',
+    borderRadius: '18px',
+    padding: '28px',
+    width: '380px',
+    height: '380px',
+    maxHeight: '380px',
+    overflow: 'hidden',
+    boxShadow: '0 25px 60px rgba(0, 0, 0, 0.2)',
+    textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: '15px',
+  };
 
   const modalStyles = {
     modalOverlay: {
@@ -741,11 +848,11 @@ const ChatOverlay = () => {
             <div
                 style={{
                     background: '#f8fafc',
-                    borderRadius: '0 0 0 0', // ไม่มี border radius เพราะจะชิดกับ ReportBox
+                    borderRadius: '0 0 0 0',
                     padding: '12px 20px',
                     border: '1px solid #e2e8f0',
                     borderTop: 'none',
-                    borderBottom: 'none', // เอาขอบล่างออกเพราะจะชิดกับ ReportBox
+                    borderBottom: 'none',
                     display: 'flex',
                     gap: 12,
                     alignItems: 'center',
@@ -854,11 +961,11 @@ const ChatOverlay = () => {
             <div
               style={{
                 border: '1px solid #e2e8f0',
-                borderTop: 'none', // เอาเส้นคั่นออก
+                borderTop: 'none',
                 borderRadius: '0 0 12px 12px',
               }}
             >
-              <ReportBox onReportUser={handleReportUser} />
+              <ReportBox onReportUser={handleOpenReportModal} />
             </div>
             </>
           )}
@@ -913,9 +1020,6 @@ const ChatOverlay = () => {
                   )}
                   <div ref={chatEndRef} />
                 </div>
-
-                {/* ReportBox Component - วางไว้ที่นี่แทน */}
-                {/* ReportBox จะไม่แสดงใน selectedChat แล้ว */}
 
                 <div style={{ display: 'flex', marginTop: '12px', gap: '8px' }}>
                   <input
@@ -1004,7 +1108,7 @@ const ChatOverlay = () => {
               </div>
             )}
           </div>
-
+          
           {/* ป๊อปอัพรายละเอียดภารกิจ */}
           {showTaskPopup && taskDetails && (
             <div style={popupStyle}>
@@ -1110,6 +1214,7 @@ const ChatOverlay = () => {
               </div>
             </div>
           )}
+          
           {showCompleteConfirm && (
             <div style={modalStyles.modalOverlay}>
               <div style={fixedModalStyle} onClick={(e) => e.stopPropagation()}>
@@ -1149,7 +1254,6 @@ const ChatOverlay = () => {
                   </div>
                   <h3 style={modalStyles.modalTitle}>ยืนยันและมอบแต้ม</h3>
                 </div>
-                {/* นี่คือส่วนที่แก้ไขข้อความ */}
                 <p style={modalStyles.modalMessage}>
                   คุณต้องการยืนยันว่าภารกิจ "{taskDetails?.title}" ได้เสร็จสิ้นแล้วใช่หรือไม่? การยืนยันนี้จะทำให้คุณมอบแต้มให้กับผู้ช่วยในภารกิจนี้
                 </p>
@@ -1202,7 +1306,6 @@ const ChatOverlay = () => {
             </div>
           )}
 
-          {/* ป๊อปอัพมอบแต้มใหม่สำหรับเจ้าของโพสต์ (แก้ไขขนาดและข้อความแต้ม) */}
           {showRewardPopup && (
             <div style={modalStyles.modalOverlay}>
               <div style={fixedModalStyle} onClick={(e) => e.stopPropagation()}>
@@ -1212,7 +1315,6 @@ const ChatOverlay = () => {
                   </div>
                   <h3 style={modalStyles.modalTitle}>ส่งมอบแต้มสำเร็จ</h3>
                 </div>
-                {/* นี่คือส่วนที่แก้ไข */}
                 <p style={{
                     fontSize: '15px',
                     color: '#4b5563',
@@ -1220,7 +1322,7 @@ const ChatOverlay = () => {
                     textAlign: 'center',
                     fontWeight: 600,
                     margin: '0',
-                    whiteSpace: 'pre-line' // ⭐ เพิ่ม white-space เพื่อให้ขึ้นบรรทัดได้
+                    whiteSpace: 'pre-line'
                 }}>
                     คุณยืนยันว่าภารกิจ "{taskDetails?.title}" ได้เสร็จสิ้นเรียบร้อยแล้ว{"\n"}
                     <span style={{ fontSize: '18px', color: '#1f2937' }}>
@@ -1238,10 +1340,267 @@ const ChatOverlay = () => {
               </div>
             </div>
           )}
+
+          {/* ⭐ ป๊อปอัพใหม่สำหรับระบบรายงาน ⭐ */}
+          {showReportModal && (
+            <div style={modalStyles.modalOverlay}>
+              <div
+                style={{
+                  ...modalStyles.modal,
+                  maxWidth: '500px',
+                  padding: '20px',
+                  textAlign: 'left',
+                }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ ...modalStyles.modalTitle, marginBottom: 0 }}>
+                    กรุณาเลือกเหตุผล
+                  </h3>
+                  <button
+                    onClick={() => {
+                      setShowReportModal(false);
+                      setReportStep(1);
+                      setReportReason('');
+                    }}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      fontSize: '24px',
+                      cursor: 'pointer',
+                      color: '#6b7280',
+                      padding: 0,
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px',
+                    marginTop: '20px',
+                  }}
+                >
+                  {reportStep === 1 ? (
+                    <>
+                      {/* รายการเหตุผลหลัก */}
+                      <button
+                        onClick={() => handleSelectReportReason('การฉ้อโกง หรือไม่มอบแต้มตามที่ตกลง')}
+                        style={{
+                          ...reportModalButtonStyles.primary,
+                          fontWeight: reportReason === 'การฉ้อโกง หรือไม่มอบแต้มตามที่ตกลง' ? 'bold' : 'normal',
+                        }}
+                      >
+                        การฉ้อโกง หรือไม่มอบแต้มตามที่ตกลง
+                      </button>
+                      <button
+                        onClick={() => handleSelectReportReason('ไม่ทำภารกิจให้สำเร็จตามที่ตกลงไว้')}
+                        style={{
+                          ...reportModalButtonStyles.primary,
+                          fontWeight: reportReason === 'ไม่ทำภารกิจให้สำเร็จตามที่ตกลงไว้' ? 'bold' : 'normal',
+                        }}
+                      >
+                        ไม่ทำภารกิจให้สำเร็จตามที่ตกลงไว้
+                      </button>
+                      <button
+                        onClick={() => handleSelectReportReason('การใช้คำพูดไม่เหมาะสม หรือการล่วงละเมิด')}
+                        style={{
+                          ...reportModalButtonStyles.primary,
+                          fontWeight: reportReason === 'การใช้คำพูดไม่เหมาะสม หรือการล่วงละเมิด' ? 'bold' : 'normal',
+                        }}
+                      >
+                        การใช้คำพูดไม่เหมาะสม หรือการล่วงละเมิด
+                      </button>
+                      <button
+                        onClick={() => handleSelectReportReason('อื่นๆ')}
+                        style={{
+                          ...reportModalButtonStyles.primary,
+                          fontWeight: reportReason === 'อื่นๆ' ? 'bold' : 'normal',
+                        }}
+                      >
+                        อื่นๆ
+                      </button>
+                      {/* ⭐ เพิ่มปุ่มส่งรายงานสำหรับขั้นตอนที่ 1 ⭐ */}
+                      <div style={{ display: 'flex', justifyContent: 'center', marginTop: '15px' }}>
+                        <button
+                          onClick={() => {
+                            if (reportReason && reportReason !== 'อื่นๆ') {
+                              handleFinalReportSubmission(reportReason);
+                            } else if (reportReason === 'อื่นๆ') {
+                              setReportStep(2);
+                            } else {
+                              alert('กรุณาเลือกเหตุผลในการรายงาน');
+                            }
+                          }}
+                          style={{
+                            ...reportModalButtonStyles.submit,
+                            flex: 'unset',
+                            width: '50%',
+                          }}
+                        >
+                          {isSubmittingReport ? 'กำลังส่ง...' : 'ส่งรายงาน'}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      {/* รายการเหตุผลย่อยสำหรับ "อื่นๆ" */}
+                      <button
+                        onClick={() => handleSelectReportSubReason('สแปม หรือโพสต์ซ้ำ ๆ รบกวนผู้อื่น')}
+                        style={{
+                          ...reportModalButtonStyles.secondary,
+                          fontWeight: reportSubReason === 'สแปม หรือโพสต์ซ้ำ ๆ รบกวนผู้อื่น' ? 'bold' : 'normal',
+                        }}
+                      >
+                        สแปม หรือโพสต์ซ้ำ ๆ รบกวนผู้อื่น
+                      </button>
+                      <button
+                        onClick={() => handleSelectReportSubReason('สร้างบัญชีปลอม หรือแอบอ้างเป็นผู้อื่น')}
+                        style={{
+                          ...reportModalButtonStyles.secondary,
+                          fontWeight: reportSubReason === 'สร้างบัญชีปลอม หรือแอบอ้างเป็นผู้อื่น' ? 'bold' : 'normal',
+                        }}
+                      >
+                        สร้างบัญชีปลอม หรือแอบอ้างเป็นผู้อื่น
+                      </button>
+                      <button
+                        onClick={() => handleSelectReportSubReason('เผยแพร่ข้อมูลไม่เหมาะสม เช่น รูป/ข้อความที่ไม่เกี่ยวข้องกับภารกิจ')}
+                        style={{
+                          ...reportModalButtonStyles.secondary,
+                          fontWeight: reportSubReason === 'เผยแพร่ข้อมูลไม่เหมาะสม เช่น รูป/ข้อความที่ไม่เกี่ยวข้องกับภารกิจ' ? 'bold' : 'normal',
+                        }}
+                      >
+                        เผยแพร่ข้อมูลไม่เหมาะสม เช่น รูป/ข้อความที่ไม่เกี่ยวข้องกับภารกิจ
+                      </button>
+                      <button
+                        onClick={() => handleSelectReportSubReason('มีพฤติกรรมเอาเปรียบระบบ เช่น ใช้หลายบัญชีเพื่อเก็บแต้ม')}
+                        style={{
+                          ...reportModalButtonStyles.secondary,
+                          fontWeight: reportSubReason === 'มีพฤติกรรมเอาเปรียบระบบ เช่น ใช้หลายบัญชีเพื่อเก็บแต้ม' ? 'bold' : 'normal',
+                        }}
+                      >
+                        มีพฤติกรรมเอาเปรียบระบบ เช่น ใช้หลายบัญชีเพื่อเก็บแต้ม
+                      </button>
+                      <textarea
+                        value={reportCustomText}
+                        onChange={(e) => setReportCustomText(e.target.value)}
+                        placeholder="เหตุผลอื่น ๆ (โปรดระบุ)"
+                        rows="3"
+                        style={{
+                          ...reportModalButtonStyles.textarea,
+                          marginTop: '10px',
+                        }}
+                      />
+                      <div style={{ display: 'flex', gap: '10px', marginTop: '15px' }}>
+                        <button
+                          onClick={() => setReportStep(1)}
+                          style={reportModalButtonStyles.back}
+                        >
+                          ย้อนกลับ
+                        </button>
+                        <button
+                          onClick={() => handleFinalReportSubmission()}
+                          style={reportModalButtonStyles.submit}
+                          disabled={isSubmittingReport}
+                        >
+                          {isSubmittingReport ? 'กำลังส่ง...' : 'ส่งรายงาน'}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ⭐ ป๊อปอัพแจ้งเตือนสำเร็จหลังการรายงาน ⭐ */}
+          {showReportSuccessPopup && (
+            <div style={modalStyles.modalOverlay}>
+              <div style={fixedModalStyle} onClick={(e) => e.stopPropagation()}>
+                <div style={modalStyles.modalHeader}>
+                  <div style={{ ...modalStyles.modalIcon, backgroundColor: primaryGreen }}>
+                    ✓
+                  </div>
+                  <h3 style={modalStyles.modalTitle}>รายงานสำเร็จ</h3>
+                </div>
+                <p style={modalStyles.modalMessage}>
+                  ระบบได้รับรายงานของคุณแล้ว
+                  <br />
+                  และจะดำเนินการตรวจสอบโดยเร็วที่สุด
+                </p>
+                <div style={modalStyles.modalButtonGroup}>
+                  <button
+                    onClick={() => setShowReportSuccessPopup(false)}
+                    style={modalStyles.modalSuccessButton}
+                  >
+                    ตกลง
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
   );
+};
+
+// ⭐ Styles ใหม่สำหรับ Report Modal
+const reportModalButtonStyles = {
+  primary: {
+    padding: '12px 16px',
+    borderRadius: '10px',
+    background: '#fff', // เปลี่ยนเป็นสีขาว
+    border: '1px solid #e5e7eb',
+    color: '#1f2937',
+    fontSize: '15px',
+    fontWeight: '600',
+    textAlign: 'left',
+    width: '100%',
+    cursor: 'pointer',
+    transition: 'background-color 0.2s',
+  },
+  secondary: {
+    padding: '12px 16px',
+    borderRadius: '10px',
+    background: '#fff',
+    border: '1px solid #d1d5db',
+    color: '#374151',
+    fontSize: '15px',
+    textAlign: 'left',
+    width: '100%',
+    cursor: 'pointer',
+    transition: 'background-color 0.2s',
+  },
+  textarea: {
+    width: '100%',
+    padding: '10px',
+    borderRadius: '8px',
+    border: '1px solid #d1d5db',
+    fontSize: '15px',
+    boxSizing: 'border-box',
+  },
+  back: {
+    padding: '10px 16px',
+    borderRadius: '8px',
+    border: '1px solid #d1d5db',
+    background: '#fff',
+    cursor: 'pointer',
+    color: '#374151',
+    fontWeight: '600',
+  },
+  submit: {
+    flex: 1,
+    padding: '10px 16px',
+    borderRadius: '8px',
+    border: 'none',
+    background: '#dc3545',
+    color: '#fff',
+    fontWeight: '700',
+    cursor: 'pointer',
+  },
 };
 
 export default ChatOverlay;

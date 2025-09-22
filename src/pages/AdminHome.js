@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import supabase from '../supabaseClient';
-import { FaUsers, FaGift, FaChartBar } from 'react-icons/fa'; // แก้ไข: ลบ FaUserShield ออก
+import { FaUsers, FaGift, FaChartBar, FaUserShield } from 'react-icons/fa';
 import './AdminHome.css';
 
 const styles = {
@@ -44,7 +44,7 @@ const styles = {
 };
 
 export default function AdminHome() {
-  const [counts, setCounts] = useState({ users: 0, reports: 0, rewards: 0 });
+  const [counts, setCounts] = useState({ users: 0, reports: 0, userReports: 0, rewards: 0 });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -54,22 +54,23 @@ export default function AdminHome() {
   const fetchCounts = async () => {
     try {
       
-      // Fetch user count
       const { count: users, error: usersError  } = await supabase.from('users').select('*', { count: 'exact', head: true });
       if (usersError) {
       console.error('Error fetching users:', usersError);
     } else {
       console.log('Fetched user count:', users);
     }
-      // Fetch report count
+      
       const { count: reports } = await supabase.from('reports').select('*', { count: 'exact', head: true });
       
-      // Fetch reward count
+      const { count: userReports } = await supabase.from('user_reports').select('*', { count: 'exact', head: true });
+      
       const { count: rewards } = await supabase.from('rewards').select('*', { count: 'exact', head: true });
       
       setCounts({
         users,
         reports,
+        userReports,
         rewards
       });
       
@@ -82,7 +83,8 @@ export default function AdminHome() {
 
   const dashboardCards = [
     { icon: <FaUsers color="#1976d2" />, title: 'จำนวนผู้ใช้งานทั้งหมด', value: loading ? '...' : `${counts.users || 0} คน` },
-    { icon: <FaChartBar color="#e53935" />, title: 'ภารกิจที่รายงานผิด', value: loading ? '...' : `${counts.reports || 0} ภารกิจ` },
+    { icon: <FaChartBar color="#e53935" />, title: 'ภารกิจที่ถูกรายงาน', value: loading ? '...' : `${counts.reports || 0} ภารกิจ` },
+    { icon: <FaUserShield color="#e53935" />, title: 'ผู้ใช้ที่ถูกรายงาน', value: loading ? '...' : `${counts.userReports || 0} คน` },
     { icon: <FaGift color="#43a047" />, title: 'ของรางวัล', value: loading ? '...' : `${counts.rewards || 0} ชิ้น` }
   ];
 
