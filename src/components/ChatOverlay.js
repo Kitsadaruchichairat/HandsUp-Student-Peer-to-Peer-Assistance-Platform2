@@ -501,6 +501,16 @@ const ChatOverlay = () => {
         if (upErr) throw upErr;
         setConfirmStatus(upserted);
 
+// ✅ เรียก RPC สร้าง notification ให้ "ผู้ช่วย"
+   const { error: notifErr } = await supabase.rpc('owner_notify_helper_completed', {
+    p_task_id: selectedChat.taskId,
+     p_helper_id: selectedChat.partnerId,
+   });
+  if (notifErr) {
+    console.error('RPC owner_notify_helper_completed error:', notifErr);
+    // เลือกได้ว่าจะ alert หรือเงียบไว้
+  }
+  
         // ⭐ โค้ดที่แก้ไขใหม่: เรียกใช้ Supabase Function (RPC)
         try {
             // สมมติว่าคุณสร้างฟังก์ชันชื่อ 'update_helper_points' ใน Supabase
