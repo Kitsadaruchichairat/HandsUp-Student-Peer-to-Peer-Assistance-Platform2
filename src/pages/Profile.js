@@ -141,21 +141,7 @@ export default function Profile() {
     console.log('Fetching missions for user:', userId);
     
     try {
-      const { data: missionsData, error } = await supabase
-        .from('task_applications')
-        .select('id, status')
-        .eq('user_id', userId)
-        .limit(5);
-
-      console.log('Simple missions query result:', { missionsData, error });
-
-      if (error) {
-        console.error('Error in simple query:', error);
-        setMissions([]);
-        setSelectedDateMissions([]);
-        return;
-      }
-
+      // ดึงภารกิจที่ผู้ใช้เกี่ยวข้องสำหรับปฏิทิน (ยังคงใช้ task_applications)
       const { data: fullMissionsData, error: fullError } = await supabase
         .from('task_applications')
         .select(`
@@ -169,11 +155,10 @@ export default function Profile() {
             image_urls
           )
         `)
-        // ✅ เพิ่ม 'applied' เข้าไปในเงื่อนไขการดึงข้อมูลเพื่อทดสอบ
         .eq('user_id', userId)
-        .in('status', ['applied', 'approved', 'completed']);
+        .in('status', ['applied', 'approved', 'completed']); // ดึงภารกิจที่เกี่ยวข้องทั้งหมด
 
-      console.log('Full missions query result:', { fullMissionsData, fullError });
+      console.log('Full missions query result (for calendar):', { fullMissionsData, fullError });
 
       if (fullError) {
         console.error('Error fetching user missions:', fullError);
@@ -183,12 +168,6 @@ export default function Profile() {
 
       const validMissions = (fullMissionsData || []).filter(app => {
         const hasValidTask = app.tasks && app.tasks.deadline;
-        console.log('Mission validation:', {
-          id: app.id,
-          hasTask: !!app.tasks,
-          hasDeadline: app.tasks?.deadline,
-          isValid: hasValidTask
-        });
         return hasValidTask;
       });
 
@@ -214,23 +193,10 @@ export default function Profile() {
       setError(null);
       console.log('Fetching user profile...');
       
-      const { data: testConnection } = await supabase
-        .from('users')
-        .select('id')
-        .limit(1);
-      
-      console.log('Supabase connection test:', testConnection ? 'OK' : 'Failed');
-      
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       
-      if (authError) {
-        console.error('Auth error:', authError);
-        setError('ไม่สามารถดึงข้อมูลผู้ใช้ได้');
-        return;
-      }
-
-      if (!user) {
-        console.log('No authenticated user found');
+      if (authError || !user) {
+        console.error('Auth error or no user:', authError);
         setError('กรุณาเข้าสู่ระบบใหม่');
         return;
       }
@@ -243,31 +209,29 @@ export default function Profile() {
         .eq('auth_id', user.id)
         .single();
 
-      if (profileError) {
+      if (profileError || !userProfile) {
         console.error('Error fetching user profile:', profileError);
-        setError('ไม่พบข้อมูลโปรไฟล์');
-        return;
-      }
-
-      if (!userProfile) {
-        console.log('No user profile found');
         setError('ไม่พบข้อมูลโปรไฟล์');
         return;
       }
 
       console.log('User profile:', userProfile);
 
+      // นับภารกิจที่ผู้ใช้สร้าง (ใช้ 'tasks' ตามเดิม)
       const { count: createdCount, error: createdCountError } = await supabase
         .from('tasks')
         .select('*', { count: 'exact', head: true })
         .eq('creator_id', userProfile.id);
 
+      // *** ส่วนที่แก้ไข: นับภารกิจที่ช่วย (ทำสำเร็จ) จาก 'task_confirmations' ***
+      // เงื่อนไข: helper_id ตรงกับผู้ใช้ปัจจุบัน และ helper_confirmed เป็น TRUE และ creator_confirmed เป็น TRUE
       const { count: helpedCount, error: helpedCountError } = await supabase
-        .from('task_applications')
+        .from('task_confirmations') // ตาราง task_confirmations
         .select('*', { count: 'exact', head: true })
-        .eq('user_id', userProfile.id)
-        .eq('status', 'completed');
-      
+        .eq('helper_id', userProfile.id)      // 1. ผู้ช่วยต้องเป็นผู้ใช้ปัจจุบัน
+        .eq('helper_confirmed', true)     // 2. ผู้ช่วยยืนยันแล้ว
+        .eq('creator_confirmed', true);    // 3. ผู้สร้างยืนยันแล้ว
+
       if (createdCountError) {
         console.error('Error counting created tasks:', createdCountError);
       }
@@ -289,7 +253,7 @@ export default function Profile() {
           day: 'numeric',
         }) : 'ยังไม่มีข้อมูลวันสมัคร',
         points: userProfile.points ?? 0,
-        missionsHelped: helpedCount || 0,
+        missionsHelped: helpedCount || 0, // ใช้ค่าที่นับจาก task_confirmations
         missionsCreated: createdCount || 0,
         medals: '0',
         skills: [],
