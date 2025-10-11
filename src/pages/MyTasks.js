@@ -135,13 +135,13 @@ export default function MyTasks() {
 
     // ดึงภารกิจที่รับมาแล้ว
     // ดึงภารกิจที่รับมาแล้ว
-   const fetchCreatedTasks = async () => {
-    if (!currentUserId) return;
+    const fetchCreatedTasks = async () => {
+        if (!currentUserId) return;
 
-    try {
-        const { data, error } = await supabase
-            .from('tasks')
-            .select(`
+        try {
+            const { data, error } = await supabase
+                .from('tasks')
+                .select(`
                 id, 
                 title, 
                 max_applicants, 
@@ -151,29 +151,29 @@ export default function MyTasks() {
                 faculty, 
                 description
             `)
-            .eq('creator_id', currentUserId)
-            .order('created_at', { ascending: false });
+                .eq('creator_id', currentUserId)
+                .order('created_at', { ascending: false });
 
-        if (error) {
-            console.error('Error fetching created tasks:', error);
-            return;
+            if (error) {
+                console.error('Error fetching created tasks:', error);
+                return;
+            }
+
+            // ✅ ใช้ current_applicants จากตาราง tasks โดยตรง
+            const mappedData = data.map(task => {
+                return {
+                    ...task,
+                    current_applicants: task.current_applicants || 0
+                };
+            });
+
+            setCreatedTasks(mappedData || []);
+        } catch (error) {
+            console.error('Unexpected error:', error);
+        } finally {
+            setLoading(false);
         }
-
-        // ✅ ใช้ current_applicants จากตาราง tasks โดยตรง
-        const mappedData = data.map(task => {
-            return {
-                ...task,
-                current_applicants: task.current_applicants || 0
-            };
-        });
-
-        setCreatedTasks(mappedData || []);
-    } catch (error) {
-        console.error('Unexpected error:', error);
-    } finally {
-        setLoading(false);
-    }
-};
+    };
 
 
 
@@ -211,7 +211,7 @@ export default function MyTasks() {
     }, []);
 
 
-   useEffect(() => {
+    useEffect(() => {
         const loadMyTasks = async () => {
             if (currentUserId) {
                 setLoading(true);
@@ -229,7 +229,7 @@ export default function MyTasks() {
 
     }, [currentUserId, location.state]);
 
-   
+
 
 
     // ยกเลิกการรับภารกิจ
@@ -309,7 +309,7 @@ export default function MyTasks() {
         }
     };
 
- const fetchAcceptedTasks = async () => {
+    const fetchAcceptedTasks = async () => {
         if (!currentUserId) return;
 
         try {
@@ -346,7 +346,7 @@ export default function MyTasks() {
     };
 
     const fetchMyTasks = async () => {
-        await Promise.all([fetchAcceptedTasks(),fetchCreatedTasks()]);
+        await Promise.all([fetchAcceptedTasks(), fetchCreatedTasks()]);
     };
 
 
@@ -398,25 +398,42 @@ export default function MyTasks() {
         try {
             setLoading(true);
 
-            // ตรวจสอบสิทธิ์ (คล้ายกับ Home.js)
+            // 1. ตรวจสอบสิทธิ์ (เหมือนเดิม)
             const { data: taskData, error: taskError } = await supabase
                 .from('tasks')
                 .select('creator_id')
                 .eq('id', selectedPostId)
                 .single();
 
-            if (taskError || !taskData) {
-                alert('ไม่พบโพสต์ที่ต้องการลบ');
+            if (taskError || !taskData || taskData.creator_id !== currentUserId) {
+                alert('คุณไม่มีสิทธิ์ลบโพสต์นี้หรือไม่พบโพสต์');
                 setLoading(false);
                 return;
             }
 
-            if (taskData.creator_id !== currentUserId) {
-                alert('คุณไม่มีสิทธิ์ลบโพสต์นี้');
-                setLoading(false);
-                return;
+            // 2. ✅ เพิ่ม: ลบรายการที่เกี่ยวข้องในตาราง task_applications
+            const { error: appDeleteError } = await supabase
+                .from('task_applications')
+                .delete()
+                .eq('task_id', selectedPostId);
+
+            if (appDeleteError) {
+                console.error('Error deleting task applications:', appDeleteError);
+                // ไม่ต้อง alert ออกไป แต่ควร log ไว้
             }
 
+            // 3. ✅ เพิ่ม: ลบรายการที่เกี่ยวข้องในตาราง notifications
+            const { error: notifDeleteError } = await supabase
+                .from('notifications')
+                .delete()
+                .eq('task_id', selectedPostId);
+
+            if (notifDeleteError) {
+                console.error('Error deleting notifications:', notifDeleteError);
+                // ไม่ต้อง alert ออกไป แต่ควร log ไว้
+            }
+
+            // 4. ลบข้อมูลหลักในตาราง tasks
             const { error: deleteError } = await supabase
                 .from('tasks')
                 .delete()
@@ -656,6 +673,16 @@ export default function MyTasks() {
 
                                         return (
                                             <div key={task.id} style={styles.card} className="mytasks-card">
+                                                {/* ✅ ส่วนที่เพิ่ม: ไอคอนถังขยะที่มุมขวาบน */}
+                                                <div style={styles.deleteIconContainer}>
+                                                    <button
+                                                        style={styles.deleteIconButton}
+                                                        onClick={() => handleDeletePost(task.id, task.title)}
+                                                        title="ลบภารกิจ"
+                                                    >
+                                                        🗑️
+                                                    </button>
+                                                </div>
                                                 {/* แสดงจำนวนผู้รับสมัครจริง / จำนวนสูงสุด */}
                                                 <div style={styles.statusRow}>
                                                     <span style={{ ...styles.badge, background: '#E7F1FF', color: '#1D4ED8' }}>
@@ -714,6 +741,15 @@ export default function MyTasks() {
                                                     >
                                                         แก้ไข
                                                     </button>
+                                                    <div style={styles.deleteIconContainer}>
+                                                        <button
+                                                            style={styles.deleteIconButton}
+                                                            onClick={() => handleDeletePost(task.id, task.title)}
+                                                            title="ลบภารกิจ"
+                                                        >
+                                                            🗑️
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             </div>
                                         );
