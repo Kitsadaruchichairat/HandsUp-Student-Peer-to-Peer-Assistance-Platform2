@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import supabase from '../supabaseClient';
 import { useNavigate } from 'react-router-dom';
-import logo from '../asset/logoweb.png';
+import logo from '../asset/lg.png';
 import './Login.css';
 
 // All styles are moved to the top of the file
 const styles = {
   wrapper: {
-    backgroundColor: '#e6f0fa',
+    backgroundColor: '#FFF2E6',
     minHeight: '100vh',
     display: 'flex',
     justifyContent: 'center',
@@ -35,16 +35,16 @@ const styles = {
   welcomeTitle: {
     fontSize: '22px',
     fontWeight: 'bold',
-    color: '#0077c2',
+    color: '#E06C31',
     margin: '0 0 5px 0'
   },
   welcomeSubtitle: {
     fontSize: '16px',
-    color: '#0077c2',
+    color: '#E06C31',
     margin: '0 0 20px 0'
   },
   title: {
-    color: '#0077c2',
+    color: '##E06C31',
     marginBottom: '20px',
     fontSize: '20px'
   },
@@ -59,7 +59,7 @@ const styles = {
   },
   button: {
     width: '100%',
-    backgroundColor: '#0077c2',
+    backgroundColor: '#E06C31',
     color: '#fff',
     padding: '12px',
     borderRadius: '12px',
@@ -68,13 +68,13 @@ const styles = {
     fontWeight: '600',
     cursor: 'pointer',
     transition: 'background-color 0.3s',
-    boxShadow: '0 4px 10px rgba(0, 119, 194, 0.2)'
+    boxShadow: '0 4px 10px rgba(255, 102, 0, 0.2)'
   },
   buttonHover: {
-    backgroundColor: '#005a9c'
+    backgroundColor: '#E55A00'
   },
   link: {
-    color: '#0077c2',
+    color: '#E06C31',
     textDecoration: 'none',
     fontWeight: '500',
     marginTop: '15px',

@@ -216,7 +216,7 @@ export default function Notifications() {
                                     key={notification.id}
                                     style={{
                                         ...styles.notificationItem,
-                                        backgroundColor: notification.is_read ? '#ffffff' : '#f0f9ff'
+                                        backgroundColor: notification.is_read ? '#ffffff' : '#FFFBF8'
                                     }}
                                     className="notifications-item"
                                     onClick={() => handleNotificationClick(notification)}
@@ -259,7 +259,7 @@ export default function Notifications() {
 
 const styles = {
     page: {
-        backgroundColor: '#f8fafc',
+        backgroundColor: '#FFFFFF',
         minHeight: '100vh',
         fontFamily: '"Inter", sans-serif'
     },
@@ -283,7 +283,7 @@ const styles = {
         margin: 0
     },
     markAllButton: {
-        background: '#3b82f6',
+        background: '#E06C31',
         color: '#ffffff',
         border: 'none',
         borderRadius: '8px',
@@ -304,7 +304,7 @@ const styles = {
         width: '32px',
         height: '32px',
         border: '3px solid #e5e7eb',
-        borderTop: '3px solid #3b82f6',
+        borderTop: '3px solid #E06C31',
         borderRadius: '50%',
         animation: 'spin 1s linear infinite',
         marginBottom: '16px'
@@ -382,7 +382,7 @@ const styles = {
     unreadDot: {
         width: '8px',
         height: '8px',
-        backgroundColor: '#3b82f6',
+        backgroundColor: '#E06C31',
         borderRadius: '50%',
         flexShrink: 0
     },
@@ -403,7 +403,7 @@ const styles = {
     },
     unreadLabel: {
         fontSize: '12px',
-        color: '#3b82f6',
+        color: '#E06C31',
         fontWeight: '600'
     }
 };

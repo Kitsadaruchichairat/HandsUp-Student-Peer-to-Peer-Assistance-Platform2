@@ -6,7 +6,8 @@ const ReportBox = ({ onReportUser }) => {
   return (
     <div
       style={{
-        backgroundColor: '#f8f9fa', // สีเทาอ่อนให้เข้ากับธีม
+        // 🚩 แก้ไข: เปลี่ยนสีพื้นหลังเป็น #F3F4F6
+        backgroundColor: '#F3F4F6', 
         borderTop: '1px solid #dee2e6', // เส้นคั่นบางๆ
         color: '#6c757d', // สีเทาเข้ม
         padding: '8px 20px',
@@ -789,7 +790,7 @@ const ChatOverlay = () => {
         <button
           onClick={() => setIsOpen(true)}
           style={{
-            backgroundColor: '#0077c2',
+            backgroundColor: '#E06C31',
             color: 'white',
             border: 'none',
             borderRadius: '50%',
@@ -821,7 +822,7 @@ const ChatOverlay = () => {
           {/* Header */}
           <div
             style={{
-              backgroundColor: '#0077c2',
+              backgroundColor: '#E06C31',
               color: 'white',
               padding: '15px',
               display: 'flex',
@@ -857,7 +858,8 @@ const ChatOverlay = () => {
             <>
             <div
                 style={{
-                    background: '#f8fafc',
+                    // 🚩 แก้ไข: เปลี่ยนสีพื้นหลังเป็น #F3F4F6
+                    background: '#F3F4F6',
                     borderRadius: '0 0 0 0',
                     padding: '12px 20px',
                     border: '1px solid #e2e8f0',
@@ -975,6 +977,7 @@ const ChatOverlay = () => {
                 borderRadius: '0 0 12px 12px',
               }}
             >
+              {/* ReportBox ใช้สีพื้นหลัง #F3F4F6 แล้ว */}
               <ReportBox onReportUser={handleOpenReportModal} />
             </div>
             </>
@@ -1019,7 +1022,7 @@ const ChatOverlay = () => {
                               ? 'flex-end'
                               : 'flex-start',
                           background:
-                            msg.sender_id === currentUserId ? '#0077c2' : '#e5e7eb',
+                            msg.sender_id === currentUserId ? '#E06C31' : '#e5e7eb',
                           color:
                             msg.sender_id === currentUserId ? '#fff' : '#111827',
                         }}
@@ -1052,7 +1055,7 @@ const ChatOverlay = () => {
                     style={{
                       padding: '10px 16px',
                       border: 'none',
-                      background: '#0077c2',
+                      background: '#E06C31',
                       color: '#fff',
                       borderRadius: '8px',
                       cursor: 'pointer',
@@ -1068,7 +1071,7 @@ const ChatOverlay = () => {
                   padding: '40px',
                   textAlign: 'center',
                   color: '#6b7280',
-                  background: '#f9fafb',
+                  background: '#FFFFFF',
                   borderRadius: '12px',
                   alignSelf: 'center',
                   justifySelf: 'center',
@@ -1093,14 +1096,17 @@ const ChatOverlay = () => {
                   <div
                     key={`${chat.partnerId}-${chat.taskId}`}
                     style={{
-                      background: '#f3f4f6',
+                      // 🚩 แก้ไข: เปลี่ยนสีพื้นหลังเป็น #F3F4F6
+                      background: '#F3F4F6', 
                       padding: '14px 18px',
-                      borderRadius: '10px',
+                      borderRadius: '10px', // ปรับมุมเล็กน้อย
                       cursor: 'pointer',
                       display: 'flex',
                       justifyContent: 'space-between',
                       alignItems: 'center',
                       transition: 'all 0.2s ease',
+                      // 🚩 แก้ไข: เปลี่ยนสีขอบเป็น #E5E7EB
+                      border: '1px solid #E5E7EB', 
                     }}
                     onClick={() => setSelectedChat(chat)}
                   >

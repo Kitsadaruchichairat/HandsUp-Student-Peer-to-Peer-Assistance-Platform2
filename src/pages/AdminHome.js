@@ -82,10 +82,10 @@ export default function AdminHome() {
   };
 
   const dashboardCards = [
-    { icon: <FaUsers color="#1976d2" />, title: 'จำนวนผู้ใช้งานทั้งหมด', value: loading ? '...' : `${counts.users || 0} คน` },
-    { icon: <FaChartBar color="#e53935" />, title: 'ภารกิจที่ถูกรายงาน', value: loading ? '...' : `${counts.reports || 0} ภารกิจ` },
-    { icon: <FaUserShield color="#e53935" />, title: 'ผู้ใช้ที่ถูกรายงาน', value: loading ? '...' : `${counts.userReports || 0} คน` },
-    { icon: <FaGift color="#43a047" />, title: 'ของรางวัล', value: loading ? '...' : `${counts.rewards || 0} ชิ้น` }
+    { icon: <FaUsers color="#E06C31" />, title: 'จำนวนผู้ใช้งานทั้งหมด', value: loading ? '...' : `${counts.users || 0} คน` },
+    { icon: <FaChartBar color="#E06C31" />, title: 'ภารกิจที่ถูกรายงาน', value: loading ? '...' : `${counts.reports || 0} ภารกิจ` },
+    { icon: <FaUserShield color="#E06C31" />, title: 'ผู้ใช้ที่ถูกรายงาน', value: loading ? '...' : `${counts.userReports || 0} คน` },
+    { icon: <FaGift color="#E06C31" />, title: 'ของรางวัล', value: loading ? '...' : `${counts.rewards || 0} ชิ้น` }
   ];
 
   return (

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
 import Calendar from 'react-calendar';
@@ -47,6 +47,18 @@ function MissionCalendar({ missions, onDateClick }) {
       .react-calendar__tile--normal:hover {
         background-color: #A7F3D0 !important;
       }
+      /* ปรับสีของ Calendar navigation buttons ให้เข้ากับโทนส้ม */
+      .react-calendar__navigation button {
+        color: #E06C31;
+      }
+      .react-calendar__navigation button:enabled:hover,
+      .react-calendar__navigation button:enabled:focus {
+        background-color: #FCEFD9;
+      }
+      /* ปรับสีของ weekday headers */
+      .react-calendar__month-view__weekdays__weekday {
+        color: #E06C31;
+      }
     `;
     document.head.appendChild(style);
     
@@ -81,16 +93,12 @@ function MissionCalendar({ missions, onDateClick }) {
 
         // กำหนดสีตามความด่วน
         if (mostUrgentDays < 0) {
-          // เลยกำหนดแล้ว - สีแดงเข้ม
           return 'react-calendar__tile--overdue';
         } else if (mostUrgentDays <= 3) {
-          // ด่วน (1-3 วัน) - สีแดงอ่อน
           return 'react-calendar__tile--urgent';
         } else if (mostUrgentDays <= 7) {
-          // ปกติ (4-7 วัน) - สีเขียว
           return 'react-calendar__tile--normal';
         } else {
-          // ไม่ด่วน (มากกว่า 7 วัน) - สีเขียวอ่อน
           return 'react-calendar__tile--normal';
         }
       }
@@ -131,6 +139,60 @@ export default function Profile() {
   const [selectedDateMissions, setSelectedDateMissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  // === NEW: state สำหรับรูปโปรไฟล์ + input file ===
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const fileInputRef = useRef(null);
+  const handlePickAvatar = () => fileInputRef.current?.click();
+
+  // ⤵️ ปรับใหม่ทั้งฟังก์ชัน (อัปโหลด + อัปเดต users.profile_image ทันที + กันแคช)
+const handleSelectAvatar = async (e) => {
+  try {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadingAvatar(true);
+
+    // ใช้โฟลเดอร์แยกตามผู้ใช้ จะจัดการง่าย
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      alert('ยังไม่ได้ล็อกอิน');
+      setUploadingAvatar(false);
+      return;
+    }
+
+    const ext = file.name.split('.').pop();
+    const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+    const path = `${user.id}/${fileName}`; // ✅ ไม่ต้องใส่ 'avatars/' นำหน้า เพราะเราระบุใน from('avatars') แล้ว
+
+    const { error: upErr } = await supabase
+      .storage
+      .from('avatars')
+      .upload(path, file, {
+        upsert: true,
+        cacheControl: '3600',
+        contentType: file.type,        // ✅ บอกชนิดไฟล์ให้ชัด
+      });
+
+    if (upErr) {
+      console.error('Upload avatar error:', upErr); // ✅ ดู error จริงใน console
+      alert('อัปโหลดรูปโปรไฟล์ไม่สำเร็จ');
+      setUploadingAvatar(false);
+      return;
+    }
+
+    const { data } = supabase.storage.from('avatars').getPublicUrl(path);
+    const publicUrl = data?.publicUrl || '';
+    setAvatarUrl(publicUrl); // เอาไปโชว์
+  } catch (err) {
+    console.error('Unexpected avatar upload error:', err);
+    alert('เกิดข้อผิดพลาดในการอัปโหลดรูป');
+  } finally {
+    setUploadingAvatar(false);
+  }
+};
+
 
   const fetchUserMissions = async (userId) => {
     if (!userId) {
@@ -205,7 +267,7 @@ export default function Profile() {
 
       const { data: userProfile, error: profileError } = await supabase
         .from('users')
-        .select('id, username, email, first_name, last_name, faculty, created_at, points, is_verified')
+        .select('id, username, email, first_name, last_name, faculty, created_at, points, is_verified, profile_image')
         .eq('auth_id', user.id)
         .single();
 
@@ -223,14 +285,13 @@ export default function Profile() {
         .select('*', { count: 'exact', head: true })
         .eq('creator_id', userProfile.id);
 
-      // *** ส่วนที่แก้ไข: นับภารกิจที่ช่วย (ทำสำเร็จ) จาก 'task_confirmations' ***
-      // เงื่อนไข: helper_id ตรงกับผู้ใช้ปัจจุบัน และ helper_confirmed เป็น TRUE และ creator_confirmed เป็น TRUE
+      // นับภารกิจที่ช่วยเสร็จสิ้นจาก task_confirmations
       const { count: helpedCount, error: helpedCountError } = await supabase
-        .from('task_confirmations') // ตาราง task_confirmations
+        .from('task_confirmations')
         .select('*', { count: 'exact', head: true })
-        .eq('helper_id', userProfile.id)      // 1. ผู้ช่วยต้องเป็นผู้ใช้ปัจจุบัน
-        .eq('helper_confirmed', true)     // 2. ผู้ช่วยยืนยันแล้ว
-        .eq('creator_confirmed', true);    // 3. ผู้สร้างยืนยันแล้ว
+        .eq('helper_id', userProfile.id)
+        .eq('helper_confirmed', true)
+        .eq('creator_confirmed', true);
 
       if (createdCountError) {
         console.error('Error counting created tasks:', createdCountError);
@@ -253,14 +314,16 @@ export default function Profile() {
           day: 'numeric',
         }) : 'ยังไม่มีข้อมูลวันสมัคร',
         points: userProfile.points ?? 0,
-        missionsHelped: helpedCount || 0, // ใช้ค่าที่นับจาก task_confirmations
+        missionsHelped: helpedCount || 0,
         missionsCreated: createdCount || 0,
         medals: '0',
         skills: [],
+        profile_image: userProfile.profile_image || ''
       };
 
       console.log('Final user info:', userInfo);
       setUserData(userInfo);
+      setAvatarUrl(userInfo.profile_image || '');
 
       setEditForm({
         first_name: userProfile.first_name || '',
@@ -296,6 +359,7 @@ export default function Profile() {
       email: userData?.email || '',
       faculty: userData?.faculty || ''
     });
+    setAvatarUrl(userData?.profile_image || '');
   };
 
   const handleInputChange = (e) => {
@@ -317,17 +381,26 @@ export default function Profile() {
         return;
       }
 
-      const { error } = await supabase
-        .from('users')
-        .update({
-          first_name: editForm.first_name.trim(),
-          last_name: editForm.last_name.trim(),
-          email: editForm.email,
-          faculty: editForm.faculty
-        })
-        .eq('auth_id', user.id);
+    const updates = {
+  first_name: editForm.first_name.trim(),
+  last_name: editForm.last_name.trim(),
+  email: editForm.email,
+  faculty: editForm.faculty,
+};
+// ถ้ามี URL จาก Storage แล้ว ค่อยใส่เพิ่ม
+if (avatarUrl) updates.profile_image = avatarUrl;
 
-      if (error) {
+await supabase.from('users').update(updates).eq('auth_id', user.id);
+
+      const { data, error } = await supabase
+        .from('users')
+        .update(updates)
+        .eq('auth_id', user.id)
+        .select('id, profile_image')
+        .single();
+
+       if (error) {
+        console.error('Postgres error detail:', error);
         throw error;
       }
 
@@ -335,7 +408,8 @@ export default function Profile() {
         ...prev,
         name: `${editForm.first_name.trim()} ${editForm.last_name.trim()}`.trim(),
         email: editForm.email,
-        faculty: editForm.faculty
+        faculty: editForm.faculty,
+        profile_image: avatarUrl || prev.profile_image
       }));
 
       setShowEditModal(false);
@@ -343,7 +417,7 @@ export default function Profile() {
 
     } catch (error) {
       console.error('Error updating profile:', error);
-      alert('เกิดข้อผิดพลาดในการอัปเดตโปรไฟล์');
+      alert(error?.message || error?.details || 'เกิดข้อผิดพลาดในการอัปเดตโปรไฟล์');
     } finally {
       setIsUpdating(false);
     }
@@ -372,7 +446,8 @@ export default function Profile() {
 
   if (loading) {
     return (
-      <>
+      // *** เพิ่ม div wrapper เมื่อโหลดข้อมูล (loading) ***
+      <div style={{ backgroundColor: '#FFFBF8', minHeight: '100vh' }}>
         <Navbar onLogout={() => {
           localStorage.removeItem('supabase.auth.token');
           window.location.href = '/';
@@ -382,13 +457,14 @@ export default function Profile() {
             <p>กำลังโหลดข้อมูล...</p>
           </div>
         </div>
-      </>
+      </div>
     );
   }
 
   if (error) {
     return (
-      <>
+      // *** เพิ่ม div wrapper เมื่อมีข้อผิดพลาด (error) ***
+      <div style={{ backgroundColor: '#FFFBF8', minHeight: '100vh' }}>
         <Navbar onLogout={() => {
           localStorage.removeItem('supabase.auth.token');
           window.location.href = '/';
@@ -401,12 +477,13 @@ export default function Profile() {
             </button>
           </div>
         </div>
-      </>
+      </div>
     );
   }
 
   return (
-    <>
+    // *** เพิ่ม div wrapper หลักเพื่อคุมพื้นหลังเต็มหน้าจอ ***
+    <div style={{ backgroundColor: '#FFFBF8', minHeight: '100vh' }}>
       <Navbar onLogout={() => {
         localStorage.removeItem('supabase.auth.token');
         window.location.href = '/';
@@ -415,7 +492,18 @@ export default function Profile() {
       <div style={styles.container} className="profile-container">
         <div style={styles.headerCard} className="profile-header">
           <div style={styles.profileSection}>
-            <div style={styles.profilePic} className="profile-avatar">👤</div>
+            {/* === NEW: แสดงรูปโปรไฟล์ถ้ามี ไม่งั้นใช้ไอคอนเดิม === */}
+            <div style={styles.profilePic} className="profile-avatar">
+              {userData?.profile_image ? (
+                <img
+                  src={userData.profile_image}
+                  alt="avatar"
+                  style={styles.profileAvatarImg}
+                />
+              ) : (
+                <>👤</>
+              )}
+            </div>
             <div className="profile-info">
               <div style={styles.nameContainer}>
                 <h2 style={styles.name}>{userData?.name || 'ยังไม่มีชื่อ-นามสกุล'}</h2>
@@ -496,6 +584,26 @@ export default function Profile() {
               <h3 style={styles.modalTitle}>แก้ไขโปรไฟล์</h3>
               <button style={styles.closeButton} onClick={handleCloseModal}>✕</button>
             </div>
+
+            {/* === NEW: ส่วนเลือกรูปโปรไฟล์คลิกได้ === */}
+            <div style={styles.avatarPickWrap} onClick={handlePickAvatar} title="คลิกเพื่อเปลี่ยนรูปโปรไฟล์">
+              {avatarUrl ? (
+                <img src={avatarUrl} alt="avatar" style={styles.avatarPreviewImg} />
+              ) : (
+                <div style={styles.avatarPreviewFallback}>👤</div>
+              )}
+              <div style={{ fontSize: 12, color: '#64748b' }}>
+                {uploadingAvatar ? 'กำลังอัปโหลด...' : 'คลิกเพื่อเปลี่ยนรูปโปรไฟล์'}
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleSelectAvatar}
+                style={{ display: 'none' }}
+              />
+            </div>
+
             <form onSubmit={handleUpdateProfile} style={styles.form}>
               <div style={styles.formRow}>
                 <div style={styles.formGroup}>
@@ -566,10 +674,10 @@ export default function Profile() {
                 </button>
                 <button
                   type="submit"
-                  disabled={isUpdating}
+                  disabled={isUpdating || uploadingAvatar}
                   style={{
                     ...styles.saveButton,
-                    backgroundColor: isUpdating ? '#9CA3AF' : '#3B82F6'
+                    backgroundColor: (isUpdating || uploadingAvatar) ? '#9CA3AF' : '#E06C31'
                   }}
                 >
                   {isUpdating ? 'กำลังบันทึก...' : 'บันทึก'}
@@ -579,7 +687,7 @@ export default function Profile() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
 
@@ -591,7 +699,7 @@ const styles = {
     margin: '0 auto',
   },
   headerCard: {
-    backgroundColor: '#E0F2FE',
+    backgroundColor: '#FFEDD5',
     padding: '24px',
     borderRadius: '16px',
     marginBottom: '24px',
@@ -613,6 +721,13 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden'
+  },
+  // === NEW: รูปโปรไฟล์ใน header card ===
+  profileAvatarImg: {
+    width: '100%',
+    height: '100%',
+    objectFit: 'cover'
   },
   nameContainer: {
     display: 'flex',
@@ -649,7 +764,7 @@ const styles = {
     margin: '0 0 8px 0',
   },
   editBtn: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#E06C31',
     color: '#fff',
     border: 'none',
     padding: '10px 20px',
@@ -665,7 +780,7 @@ const styles = {
     gap: '20px',
   },
   statCard: {
-    backgroundColor: '#F0F9FF',
+    backgroundColor: '#FFEDD5',
     flex: 1,
     padding: '24px',
     borderRadius: '12px',
@@ -673,7 +788,7 @@ const styles = {
   },
   statValue: {
     fontSize: '24px',
-    color: '#0EA5E9',
+    color: '#E06C31',
     margin: 0,
     fontWeight: '600',
   },
@@ -686,9 +801,9 @@ const styles = {
   calendarSection: {
     marginTop: '32px',
     padding: '24px',
-    backgroundColor: '#F0F9FF', // เปลี่ยนเป็นสีฟ้าอ่อนแบบ StatCard
+    backgroundColor: '#FFEDD5',
     borderRadius: '16px',
-    boxShadow: 'none', // ลบเงาออก
+    boxShadow: 'none',
   },
   sectionTitle: {
     fontSize: '20px',
@@ -792,6 +907,34 @@ const styles = {
     color: '#6B7280',
     padding: '4px',
   },
+  // === NEW: กล่องเลือก/พรีวิวรูปใน modal ===
+  avatarPickWrap: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 8,
+    cursor: 'pointer'
+  },
+  avatarPreviewImg: {
+    width: 88,
+    height: 88,
+    borderRadius: '50%',
+    objectFit: 'cover',
+    border: '2px solid #e5e7eb'
+  },
+  avatarPreviewFallback: {
+    width: 88,
+    height: 88,
+    borderRadius: '50%',
+    background: '#f1f5f9',
+    border: '2px solid #e5e7eb',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: 36,
+    color: '#94a3b8'
+  },
   form: {
     padding: '24px',
   },
@@ -851,7 +994,7 @@ const styles = {
     cursor: 'pointer',
   },
   saveButton: {
-    backgroundColor: '#3B82F6',
+    backgroundColor: '#E06C31',
     color: '#fff',
     border: 'none',
     padding: '10px 20px',

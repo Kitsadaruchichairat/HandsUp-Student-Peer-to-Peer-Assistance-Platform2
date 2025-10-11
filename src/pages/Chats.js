@@ -108,7 +108,7 @@ export default function Chats() {
               className="chats-empty-button"
               onClick={() => navigate('/home')}
               style={{
-                background: '#3b82f6',
+                background: '#E06C31',
                 color: 'white',
                 border: 'none',
                 borderRadius: '8px',
@@ -162,7 +162,7 @@ const styles = {
     padding: "40px",
     textAlign: "center",
     color: "#6b7280",
-    background: "#f9fafb",
+        background: "#FFFFFF",
     borderRadius: "12px",
   },
   list: {
@@ -171,7 +171,7 @@ const styles = {
     gap: "12px",
   },
   chatItem: {
-    background: "#f3f4f6",
+        background: "#FFFFFF",
     padding: "14px 18px",
     borderRadius: "10px",
     cursor: "pointer",

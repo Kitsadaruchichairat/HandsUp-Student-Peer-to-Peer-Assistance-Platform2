@@ -432,7 +432,7 @@ export default function TaskAccept() {
                     <div style={styles.modalOverlay}>
                         <div style={styles.modal} className="taskaccept-modal">
                             <div style={styles.modalContent}>
-                                <div style={{ ...styles.modalIcon, backgroundColor: modalContent.type === 'error' ? '#ef4444' : modalContent.type === 'info' ? '#3b82f6' : '#10b981' }} className="taskaccept-modal-icon">
+                                <div style={{ ...styles.modalIcon, backgroundColor: modalContent.type === 'error' ? '#ef4444' : modalContent.type === 'info' ? '#E06C31' : '#10b981' }} className="taskaccept-modal-icon">
                                     {modalContent.icon}
                                 </div>
                                 <h2 style={styles.modalTitle} className="taskaccept-modal-title">{modalContent.title}</h2>
@@ -454,7 +454,7 @@ export default function TaskAccept() {
 
 const styles = {
     page: {
-        backgroundColor: '#eaf2fd',
+        backgroundColor: '#FFFBF8',
         minHeight: '100vh',
         fontFamily: '"Inter", sans-serif',
         paddingBottom: '40px'

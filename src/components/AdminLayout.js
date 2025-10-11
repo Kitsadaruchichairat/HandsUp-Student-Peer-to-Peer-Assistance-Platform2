@@ -9,7 +9,7 @@ const styles = {
   layout: {
     display: 'flex',
     minHeight: '100vh',
-    background: '#f7fafd'
+    background: '#FFFFFF'
   },
   sidebar: {
     width: '220px',
@@ -38,8 +38,8 @@ const styles = {
     gap: '12px',
     padding: '12px 32px',
     fontSize: '16px',
-    color: isActive ? '#1976d2' : '#374151',
-    background: isActive ? '#eaf2fd' : 'none',
+    color: isActive ? '#E06C31' : '#374151',
+    background: isActive ? '#FFF2E6' : 'none',
     borderRadius: '8px',
     cursor: 'pointer',
     fontWeight: isActive ? 'bold' : 'normal',
@@ -75,7 +75,7 @@ const styles = {
     top: '12px',
     left: '12px',
     zIndex: 1001,
-    background: '#0076bf',
+    background: '#E06C31',
     color: '#fff',
     border: 'none',
     padding: '8px 12px',

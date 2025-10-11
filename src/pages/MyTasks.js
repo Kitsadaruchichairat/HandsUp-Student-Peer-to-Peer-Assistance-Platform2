@@ -507,7 +507,7 @@ export default function MyTasks() {
                         <button
                             style={{
                                 ...styles.tab,
-                                backgroundColor: activeTab === 'accepted' ? '#3b82f6' : 'transparent',
+                                backgroundColor: activeTab === 'accepted' ? '#FF6600' : 'transparent',
                                 color: activeTab === 'accepted' ? '#fff' : '#64748b'
                             }}
                             className="mytasks-tab"
@@ -518,7 +518,7 @@ export default function MyTasks() {
                         <button
                             style={{
                                 ...styles.tab,
-                                backgroundColor: activeTab === 'created' ? '#3b82f6' : 'transparent',
+                                backgroundColor: activeTab === 'created' ? '#FF6600' : 'transparent',
                                 color: activeTab === 'created' ? '#fff' : '#64748b'
                             }}
                             className="mytasks-tab"
@@ -861,7 +861,7 @@ const styles = {
         fontFamily: 'inherit'
     },
     page: {
-        backgroundColor: '#eaf2fd',
+        backgroundColor: '#FFF2E6',
         minHeight: '100vh',
         fontFamily: '"Inter", sans-serif',
         paddingBottom: '40px'
@@ -874,7 +874,7 @@ const styles = {
     title: {
         fontSize: '28px',
         marginBottom: '24px',
-        color: '#0076bf',
+        color: '#FF6600',
         fontWeight: '700'
     },
     tabContainer: {
@@ -1043,7 +1043,7 @@ const styles = {
     },
     editBtn: {
         flex: 1,
-        background: '#3b82f6',
+        background: '#FF6600',
         color: '#fff',
         border: 'none',
         padding: '10px 12px',
@@ -1067,7 +1067,7 @@ const styles = {
         marginBottom: '20px'
     },
     emptyButton: {
-        background: '#3b82f6',
+        background: '#FF6600',
         color: '#fff',
         border: 'none',
         padding: '12px 24px',

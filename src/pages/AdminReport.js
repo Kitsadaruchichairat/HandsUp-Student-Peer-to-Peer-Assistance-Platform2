@@ -4,7 +4,7 @@ import './AdminReport.css';
 
 const statusColors = {
   pending: '#f39c12',
-  reviewed: '#1976d2',
+  reviewed: '#E06C31',
   actioned: '#43a047'
 };
 
@@ -13,7 +13,7 @@ const styles = {
     maxWidth: 900,
     margin: '40px auto',
     padding: 24,
-    background: '#f8f9fa',
+    background: '#FFFFFF',
     borderRadius: 18,
     fontFamily: 'Inter, sans-serif'
   },
@@ -91,7 +91,7 @@ const styles = {
     borderRadius: 8,
     border: 'none',
     color: '#fff',
-    backgroundColor: '#3498db',
+    backgroundColor: '#E06C31',
     cursor: 'pointer',
     fontWeight: 'bold',
     transition: 'background-color 0.2s',

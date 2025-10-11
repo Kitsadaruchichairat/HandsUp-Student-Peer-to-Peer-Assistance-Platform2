@@ -37,7 +37,7 @@ export default function Home() {
     // ⭐ State ใหม่สำหรับระบบ Report
     const [showReportSuccessPopup, setShowReportSuccessPopup] = useState(false);
     const [reportOtherText, setReportOtherText] = useState('');
-
+    const [creatorsMap, setCreatorsMap] = useState({});
 
 const fetchCurrentApplicants = async (taskId) => {
     const { data, error } = await supabase
@@ -116,6 +116,36 @@ const fetchCurrentApplicants = async (taskId) => {
 
         // ✅ กรอง tasks ที่ยังไม่หมดอายุ
         const filteredTasks = mappedTasks.filter(task => task.expired_status !== 'expired');
+
+       /* === NEW: ดึงข้อมูลผู้สร้างโพสต์ทั้งหมด (bulk) แล้วเก็บลง creatorsMap === */
+try {
+  const creatorIds = [...new Set(filteredTasks.map(t => t.creator_id).filter(Boolean))];
+  if (creatorIds.length > 0) {
+    const { data: creators, error: creatorsErr } = await supabase
+      .from('users')
+      .select('id, username, first_name, last_name, profile_image')
+      .in('id', creatorIds); // เจาะจงเฉพาะ id ที่ต้องใช้
+
+    if (!creatorsErr && creators) {
+      const map = {};
+      for (const u of creators) {
+        const fullName = `${u.first_name || ''} ${u.last_name || ''}`.trim();
+        map[u.id] = {
+          name: fullName || 'ยังไม่มีชื่อ-นามสกุล',
+          username: u.username || '',
+          imageUrl: u.profile_image || '',
+        };
+      }
+      setCreatorsMap(map);
+    }
+  } else {
+    setCreatorsMap({});
+  }
+} catch (e) {
+  console.error('fetch creators error:', e);
+}
+/* === END NEW === */
+
 
         setTasks(filteredTasks);
 
@@ -654,6 +684,43 @@ const fetchCurrentApplicants = async (taskId) => {
                                             </span>
                                         </div>
 
+                                       {/* === NEW: แถวโปรไฟล์ผู้สร้างโพสต์ (ใต้ badge/จำนวนคน) === */}
+<div style={styles.creatorRow}>
+  {(() => {
+    const c = creatorsMap[task.creator_id];
+    const displayName = c?.name || 'ผู้ใช้';
+    const username = c?.username ? `@${c.username}` : '';
+    const initials = displayName
+      .split(' ')
+      .filter(Boolean)
+      .map(w => w[0])
+      .join('')
+      .slice(0, 2)
+      .toUpperCase();
+
+    return (
+      <>
+        {c?.imageUrl ? (
+          <img
+            src={c.imageUrl}
+            alt={displayName}
+            style={styles.creatorAvatarImg}
+            onError={(e) => { e.currentTarget.style.display = 'none'; }}
+          />
+        ) : (
+          <div style={styles.creatorAvatarFallback}>{initials || '👤'}</div>
+        )}
+        <div style={styles.creatorTextBox}>
+          <div style={styles.creatorName}>{displayName}</div>
+          {username && <div style={styles.creatorUsername}>{username}</div>}
+        </div>
+      </>
+    );
+  })()}
+</div>
+{/* === END NEW === */}
+
+
                                         <div style={styles.imageWrap}>
                                             {imgs.length === 0 ? (
                                                 <div style={styles.imagePlaceholder}>🖼️</div>
@@ -952,7 +1019,7 @@ const fetchCurrentApplicants = async (taskId) => {
                         width: "55px",
                         height: "55px",
                         borderRadius: "50%",
-                        backgroundColor: "#3b82f6",
+                        backgroundColor: "#FF6600",
                         color: "white",
                         fontSize: "22px",
                         border: "none",
@@ -971,7 +1038,7 @@ const fetchCurrentApplicants = async (taskId) => {
 
 const styles = {
     bg: {
-        background: '#eaf2fd',
+        background: '#FFFBF8',
         minHeight: '100vh',
         paddingBottom: '40px'
     },
@@ -984,7 +1051,7 @@ const styles = {
     title: {
         fontSize: '28px',
         marginBottom: '16px',
-        color: '#0076bf',
+        color: '#E06C31', // 🚩 แก้ไขสี Welcome to HandsUp เป็น #E06C31
     },
     grid: {
         display: 'grid',
@@ -1015,6 +1082,53 @@ const styles = {
         padding: '4px 10px',
         borderRadius: 999,
     },
+
+    // === NEW: styles สำหรับแถวโปรไฟล์ผู้สร้างโพสต์ ===
+    creatorRow: {
+      display: 'flex',
+      alignItems: 'center',
+      gap: 10,
+      marginTop: 10,
+      padding: '8px 0',
+      borderTop: '1px solid #e5e7eb',
+    },
+    creatorAvatarImg: {
+      width: 36,
+      height: 36,
+      borderRadius: '50%',
+      objectFit: 'cover',
+      border: '1px solid #e5e7eb',
+    },
+    creatorAvatarFallback: {
+      width: 36,
+      height: 36,
+      borderRadius: '50%',
+      background: '#f1f5f9',
+      border: '1px solid #e5e7eb',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      fontWeight: 700,
+      fontSize: 14,
+      color: '#475569',
+    },
+    creatorTextBox: {
+      display: 'flex',
+      flexDirection: 'column',
+      minWidth: 0,
+    },
+    creatorName: {
+      fontSize: 14,
+      fontWeight: 700,
+      color: '#0f172a',
+      lineHeight: 1.1,
+    },
+    creatorUsername: {
+      fontSize: 12,
+      color: '#64748b',
+      lineHeight: 1.1,
+    },
+
     imageWrap: { marginTop: 6 },
     image: {
         width: '100%',
@@ -1067,14 +1181,14 @@ const styles = {
     },
     primaryBtn: {
         flex: 1,
-        background: '#3b82f6',
+        background: '#E06C31', // 🚩 แก้ไขสีปุ่ม "รับภารกิจ" เป็น #E06C31
         color: '#fff',
         border: 'none',
         padding: '10px 12px',
         borderRadius: 10,
         fontWeight: 700,
         cursor: 'pointer',
-        boxShadow: '0 6px 16px rgba(59,130,246,.25)'
+        boxShadow: '0 6px 16px rgba(255,102,0,.25)'
     },
     dotBtn: {
         background: 'none',
@@ -1286,7 +1400,7 @@ const reportModalButtonStyles = {
     background: '#dc2626',
     color: '#fff',
     fontWeight: '700',
-    cursor: 'pointer',
+  cursor: 'pointer',
   },
 };
 

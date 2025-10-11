@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import Navbar from '../components/Navbar'
 import supabase from '../supabaseClient'
-import shopImage from '../asset/shop.png'
+import shopImage from '../asset/reward.png'
 import './Rewards.css'
 
 export default function Rewards() {
@@ -74,7 +74,7 @@ export default function Rewards() {
 
       const { data, error } = await supabase
         .from('user_rewards')
-        .select('redeemed_at, rewards(*, suppliers(name))') // **แก้ไขบรรทัดนี้**
+        .select('redeemed_at, rewards(*, suppliers(name))')
         .eq('user_id', userProfile.id)
         .order('redeemed_at', { ascending: false })
       if (error) {
@@ -158,7 +158,8 @@ export default function Rewards() {
     <>
       <Navbar />
       <div style={styles.page}>
-        <div style={styles.heroBanner} className="rewards-header">
+        {/* Hero Banner ใช้พื้นหลังสีส้มอ่อน #FFFBF8 */}
+        <div style={{...styles.heroBanner, background: styles.orangeLight.background}} className="rewards-header">
           <img
             src={shopImage}
             alt="Rewards"
@@ -166,15 +167,23 @@ export default function Rewards() {
           />
           <div style={styles.bannerContent}>
             <div style={styles.bannerText}>
-              <h1 style={styles.bannerTitle} className="rewards-title">ร้านแลกรางวัล</h1>
-              <p style={styles.bannerSubtitle} className="rewards-subtitle">ใช้แต้มสะสมเพื่อแลกรางวัลจากระบบ</p>
+              <h1 style={{ ...styles.bannerTitle, color: styles.orangeDark.color }} className="rewards-title">
+                ร้านแลกรางวัล
+              </h1>
+              <p style={{ ...styles.bannerSubtitle, color: styles.orangeDark.color }} className="rewards-subtitle">
+                ใช้แต้มสะสมเพื่อแลกรางวัลจากระบบ
+              </p>
             </div>
             <div style={styles.pointsContainer}>
-              <div style={styles.pointsBox} className="rewards-points-card">
-                <span style={styles.starIcon}>★</span>
+              <div style={{ ...styles.pointsBox, background: styles.orangeLight.background }} className="rewards-points-card">
+                <span style={{ ...styles.starIcon, color: styles.orangeDark.color }}>★</span>
                 <div style={styles.pointsText}>
-                  <span style={styles.pointsNumber} className="rewards-points-value">{userPoints.toLocaleString()}</span>
-                  <span style={styles.pointsLabel} className="rewards-points-label">แต้ม</span>
+                  <span style={{ ...styles.pointsNumber, color: styles.orangeDark.color }} className="rewards-points-value">
+                    {userPoints.toLocaleString()}
+                  </span>
+                  <span style={{ ...styles.pointsLabel, color: styles.orangeDark.color }} className="rewards-points-label">
+                    แต้ม
+                  </span>
                 </div>
               </div>
             </div>
@@ -195,10 +204,11 @@ export default function Rewards() {
                   key={cat}
                   style={{
                     ...styles.filterBtn,
-                    background: filter === cat ? '#1976d2' : '#fff',
-                    color: filter === cat ? '#fff' : '#1976d2',
+                    // ปุ่มที่ถูกเลือกจะใช้พื้นหลังสีส้มเข้ม และข้อความสีขาว
+                    background: filter === cat ? '#E06C31' : '#fff',
+                    color: filter === cat ? '#fff' : '#E06C31',
                     transform: filter === cat ? 'translateY(-2px)' : 'translateY(0)',
-                    boxShadow: filter === cat ? '0 8px 20px rgba(25, 118, 210, 0.3)' : '0 2px 8px rgba(60,72,88,0.08)'
+                    boxShadow: filter === cat ? '0 8px 20px rgba(224, 108, 49, 0.3)' : '0 2px 8px rgba(60,72,88,0.08)'
                   }}
                   className="rewards-filter-button"
                   onClick={() => setFilter(cat)}
@@ -228,7 +238,15 @@ export default function Rewards() {
               </div>
             )}
             {filteredRewards.map(r => (
+              // *** จุดที่แก้ไข: ตั้งค่า Card ให้เป็น Relative สำหรับ Badge ตำแหน่ง Absolute ***
               <div key={r.id} style={styles.rewardCard} className="rewards-card">
+                
+                {/* *** Badge แต้ม (ใหม่) - ตำแหน่งด้านบนขวา (Absolute) *** */}
+                <div style={styles.pointsTopRightBadge} className="rewards-card-price-top">
+                    <span style={styles.pointsIcon}>★</span> 
+                    {r.points_required.toLocaleString()} แต้ม
+                </div>
+
                 {r.image_url && (
                   <img
                     src={`https://plbzttdamhkttwbpwknu.supabase.co/storage/v1/object/public/images/${r.image_url}`}
@@ -237,19 +255,21 @@ export default function Rewards() {
                     className="rewards-card-image"
                   />
                 )}
+                
                 <div style={styles.cardContent}>
                   <h3 style={styles.rewardName} className="rewards-card-title">{r.name}</h3>
                   <p style={styles.rewardSupplier}>ผู้สนับสนุน: {r.suppliers?.name}</p>
                   <p style={styles.rewardDesc} className="rewards-card-description">{r.description}</p>
+                  
+                  {/* *** Badge คงเหลือและประเภท - จัดเรียงคู่กัน (Flex) *** */}
                   <div style={styles.rewardMeta}>
-                    <div style={styles.pointsBadge} className="rewards-card-price">
-                      <span style={styles.pointsIcon}>★</span>
-                      {r.points_required.toLocaleString()} แต้ม
-                    </div>
+                    {/* Badge คงเหลือ - ส้มอ่อน/ขอบส้มเข้ม */}
                     <div style={styles.quantityBadge}> เหลือ {r.quantity_available} </div>
+                    {/* Badge ประเภท - ส้มอ่อน/ขอบส้มเข้ม */}
                     <div style={styles.rewardCategoryBadge}> ประเภท: {r.category || '-'} </div>
                   </div>
                 </div>
+                
                 <button
                   style={{
                     ...styles.redeemButton,
@@ -364,7 +384,7 @@ export default function Rewards() {
                 </div>
                 <div style={styles.detailContent}>
                   <h4 style={styles.detailTitle}>{selectedRewardDetails.rewards?.name}</h4>
-                  <p style={styles.detailSupplier}>ผู้สนับสนุน: {selectedRewardDetails.rewards?.suppliers?.name}</p> {/* **เพิ่มบรรทัดนี้** */}
+                  <p style={styles.detailSupplier}>ผู้สนับสนุน: {selectedRewardDetails.rewards?.suppliers?.name}</p>
                   <p style={styles.detailDate}>
                     แลกเมื่อ: {new Date(selectedRewardDetails.redeemed_at).toLocaleString('th-TH')}
                   </p>
@@ -372,8 +392,8 @@ export default function Rewards() {
                     {selectedRewardDetails.rewards?.description}
                   </p>
                   <div style={styles.detailMeta}>
-                    <div style={{ ...styles.pointsBadge, background: '#f57c00' }}>
-                      <span style={styles.pointsIcon}>★</span>
+                    <div style={{ ...styles.pointsBadge, background: '#E06C31' }}> 
+                      <span style={styles.pointsIcon}>★</span> 
                       {selectedRewardDetails.rewards?.points_required.toLocaleString()} แต้ม
                     </div>
                     <div style={styles.rewardCategoryBadge}>
@@ -391,8 +411,12 @@ export default function Rewards() {
 }
 
 const styles = {
+  // *** ตัวแปรสีหลัก ***
+  orangeDark: { color: '#E06C31' },
+  orangeLight: { background: '#FFFBF8' },
+  
   page: {
-    background: '#eaf2fd',
+    background: '#FFFBF8', 
     minHeight: '100vh',
     fontFamily: 'Inter, sans-serif'
   },
@@ -402,21 +426,22 @@ const styles = {
     objectFit: 'cover',
     borderRadius: '16px 16px 0 0',
   },
+  // *** Badge สำหรับ ประเภท และ ถูกใช้งานแล้ว (อยู่คู่กันด้านล่าง) ***
   rewardCategoryBadge: {
-    background: '#e0f7fa',
-    color: '#006064',
+    background: '#FFFBF8', // พื้นหลังส้มอ่อน
+    color: '#E06C31',    // ข้อความส้มเข้ม
     padding: '6px 12px',
     borderRadius: 8,
     fontSize: 14,
     fontWeight: '600',
-    border: '1px solid #b2ebf2'
+    border: '1px solid #E06C31' // ขอบส้มเข้ม
   },
   heroBanner: {
     position: 'relative',
     height: '220px',
     overflow: 'hidden',
     marginBottom: 32,
-    boxShadow: '0 8px 32px rgba(192, 83, 148, 0.2)',
+    boxShadow: 'none', 
     borderRadius: '0 0 30px 30px',
   },
   bannerImage: {
@@ -442,7 +467,7 @@ const styles = {
     zIndex: 2,
     maxWidth: 1200,
     margin: '0 auto',
-    background: 'linear-gradient(135deg, rgba(181, 131, 164, 0.2) 0%, rgba(196, 153, 180, 0.15) 100%)'
+    background: 'transparent'
   },
   bannerText: {
     flex: 1
@@ -450,15 +475,13 @@ const styles = {
   bannerTitle: {
     fontSize: 36,
     fontWeight: 'bold',
-    color: '#fff',
     marginBottom: 8,
-    textShadow: '0 2px 4px rgba(0,0,0,0.5)',
+    textShadow: 'none', 
     lineHeight: 1.2
   },
   bannerSubtitle: {
     fontSize: 18,
-    color: 'rgba(255,255,255,0.95)',
-    textShadow: '0 1px 2px rgba(0,0,0,0.3)'
+    textShadow: 'none' 
   },
   pointsContainer: {
     display: 'flex',
@@ -467,18 +490,16 @@ const styles = {
   pointsBox: {
     display: 'flex',
     alignItems: 'center',
-    background: 'rgba(255,255,255,0.1)',
     backdropFilter: 'blur(5px)',
-    border: '1px solid rgba(255,255,255,0.2)',
+    border: '1px solid #E06C31', 
     borderRadius: 16,
     padding: '16px 24px',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+    boxShadow: '0 4px 12px rgba(224, 108, 49, 0.2)'
   },
   starIcon: {
     fontSize: 28,
-    color: '#ffd700',
     marginRight: 12,
-    textShadow: '0 2px 4px rgba(0,0,0,0.3)'
+    textShadow: '0 2px 4px rgba(0,0,0,0.1)'
   },
   pointsText: {
     display: 'flex',
@@ -488,12 +509,10 @@ const styles = {
   pointsNumber: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#fff',
     lineHeight: 1
   },
   pointsLabel: {
     fontSize: 14,
-    color: 'rgba(255,255,255,0.9)',
     marginTop: 2
   },
   container: {
@@ -508,8 +527,8 @@ const styles = {
   },
   historyBtn: {
     background: '#fff',
-    color: '#1976d2',
-    border: '2px solid #1976d2',
+    color: '#E06C31',
+    border: '2px solid #E06C31',
     borderRadius: 12,
     padding: '12px 24px',
     fontWeight: '600',
@@ -530,7 +549,7 @@ const styles = {
   filterBtn: {
     padding: '12px 24px',
     borderRadius: 12,
-    border: '2px solid #1976d2',
+    border: '2px solid #E06C31', 
     fontWeight: '600',
     fontSize: 16,
     cursor: 'pointer',
@@ -568,21 +587,46 @@ const styles = {
     fontSize: 16,
     color: '#6b7280'
   },
+  // *** จุดที่แก้ไข: Card เป็น Relative, Flex Column เพื่อดันปุ่มลงด้านล่าง ***
   rewardCard: {
     background: '#fff',
     borderRadius: 16,
     overflow: 'hidden',
     boxShadow: '0 4px 16px rgba(60,72,88,0.08)',
     transition: 'all 0.3s ease',
-    border: '1px solid rgba(0,0,0,0.05)'
+    border: '1px solid rgba(0,0,0,0.05)',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'space-between',
+    position: 'relative' // สำคัญสำหรับ pointsTopRightBadge
   },
+  // *** Badge แต้มที่อยู่มุมบนขวา (ใหม่) ***
+  pointsTopRightBadge: {
+    position: 'absolute',
+    top: 216, // ระยะห่างจากด้านบน (200px image + 16px padding)
+    right: 16, // ระยะห่างจากด้านขวา
+    zIndex: 10,
+    height: 30,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '4px 12px',
+    background: '#E06C31', // ส้มเข้ม
+    color: '#fff',
+    borderRadius: 16,
+    fontSize: 14,
+    fontWeight: 'bold',
+    boxShadow: '0 4px 10px rgba(0,0,0,0.2)'
+  },
+  // *** จุดที่แก้ไข: ให้ Content ขยายตัวเพื่อดันปุ่มลงด้านล่าง ***
   cardContent: {
-    padding: 24
+    padding: 24,
+    flexGrow: 1 
   },
   rewardName: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#1976d2',
+    color: '#E06C31',
     marginBottom: 12,
     lineHeight: 1.3
   },
@@ -592,50 +636,56 @@ const styles = {
     marginBottom: 16,
     lineHeight: 1.5
   },
+  // *** จุดที่แก้ไข: ใช้ Flex/Gap จัด Quantity และ Category Badge ***
   rewardMeta: {
     display: 'flex',
-    justifyContent: 'space-between',
+    flexWrap: 'wrap', 
+    gap: 8, 
     alignItems: 'center',
+    marginTop: 16, // เพิ่มระยะห่างด้านบนให้สวยงาม
     marginBottom: 8
   },
+  // pointsBadge เดิม (ถูกแทนที่ด้วย pointsTopRightBadge)
   pointsBadge: {
-    minWidth: 100,
-    maxWidth: 120,
     height: 30,
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: '4px 8px',
-    background: '#1976d2',
+    padding: '4px 12px',
+    background: '#E06C31', 
     color: '#fff',
     borderRadius: 16,
     fontSize: 14,
     fontWeight: 'bold',
   },
   pointsIcon: {
-    color: '#f9a825',
+    color: '#fff', 
     marginRight: 6
   },
+  // *** จุดที่แก้ไข: ปรับ Badge คงเหลือให้เป็นโทนส้ม ***
   quantityBadge: {
-    background: '#e3f2fd',
-    color: '#1976d2',
+    background: '#FFFBF8', // พื้นหลังส้มอ่อน
+    color: '#E06C31', // ข้อความส้มเข้ม
     padding: '6px 12px',
     borderRadius: 8,
     fontSize: 14,
     fontWeight: '600',
-    border: '1px solid #bbdefb'
+    border: '1px solid #E06C31' // ขอบส้มเข้ม
   },
+  // *** จุดที่แก้ไข: ปุ่มแลกรางวัลอยู่ด้านล่างเสมอและมีขอบล่างตาม Card ***
   redeemButton: {
     width: '100%',
-    background: '#1976d2',
+    background: '#E06C31',
     color: '#fff',
     border: 'none',
     padding: '16px 0',
     fontSize: 16,
     fontWeight: 'bold',
     cursor: 'pointer',
-    transition: 'all 0.3s ease'
+    transition: 'all 0.3s ease',
+    borderRadius: '0 0 16px 16px' 
   },
+  // ... (ส่วน Modal ที่ไม่ได้แก้ไข)
   modalOverlay: {
     position: 'fixed',
     top: 0,
@@ -659,7 +709,7 @@ const styles = {
     maxHeight: '80vh'
   },
   modalHeader: {
-    background: 'linear-gradient(135deg, #0076bf 0%, #1976d2 100%)',
+    background: 'linear-gradient(135deg, #E06C31 0%, #D2691E 100%)',
     padding: '20px 24px',
     color: '#fff',
     display: 'flex',
@@ -702,7 +752,7 @@ const styles = {
     justifyContent: 'flex-end'
   },
   modalButton: {
-    background: '#1976d2',
+    background: '#E06C31',
     color: '#fff',
     border: 'none',
     borderRadius: 8,
@@ -745,7 +795,7 @@ const styles = {
   historyItemName: {
     fontSize: 16,
     fontWeight: 'bold',
-    color: '#1976d2',
+    color: '#E06C31',
     margin: '0 0 4px 0'
   },
   historyItemDate: {
@@ -757,8 +807,8 @@ const styles = {
     flexShrink: 0
   },
   detailButton: {
-    background: '#e3f2fd',
-    color: '#1976d2',
+    background: '#FFFBF8',
+    color: '#E06C31',
     border: 'none',
     borderRadius: 8,
     padding: '8px 16px',
@@ -779,7 +829,7 @@ const styles = {
   detailTitle: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#1976d2',
+    color: '#E06C31',
     marginBottom: 8,
     lineHeight: 1.3
   },

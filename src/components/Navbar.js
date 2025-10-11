@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import logo from '../asset/logoweb.png'
+import logo from '../asset/lg.png'
 import supabase from '../supabaseClient'
 import './Navbar.css'
 
@@ -415,7 +415,8 @@ const styles = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#0076bf',
+    // *** แก้ไข: ปรับเป็น #E06C31 ตามที่ร้องขอ ***
+    backgroundColor: '#E06C31',
     padding: '10px 20px',
     color: '#fff',
     fontFamily: 'Inter, sans-serif',
@@ -470,6 +471,7 @@ const styles = {
     position: 'absolute',
     top: '4px',
     right: '6px',
+    // *** ไม่มีการแก้ไข: คงเป็นสีแดง/ส้มเดิม (#EF4444) ***
     backgroundColor: '#EF4444',
     color: '#ffffff',
     fontSize: '10px',
@@ -642,6 +644,7 @@ const styles = {
     width: '100%'
   },
   logout: {
+    // *** ไม่มีการแก้ไข: คงเป็นสีแดง/ส้มเดิม (#EF4444) ***
     background: '#EF4444',
     border: 'none',
     color: '#fff',
@@ -668,7 +671,8 @@ const styles = {
     top: '60px',
     left: 0,
     right: 0,
-    backgroundColor: '#0076bf',
+    // *** แก้ไข: ปรับเป็น #E06C31 ตามที่ร้องขอ ***
+    backgroundColor: '#E06C31',
     zIndex: 1000,
     boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
   },
@@ -719,6 +723,7 @@ const styles = {
     transition: 'background-color 0.2s ease'
   },
   mobileNotificationBadge: {
+    // *** ไม่มีการแก้ไข: คงเป็นสีแดง/ส้มเดิม (#EF4444) ***
     backgroundColor: '#EF4444',
     color: '#ffffff',
     fontSize: '12px',
@@ -732,6 +737,7 @@ const styles = {
     justifyContent: 'center'
   },
   mobileLogout: {
+    // *** ไม่มีการแก้ไข: คงเป็นสีแดง/ส้มเดิม (#EF4444) ***
     background: '#EF4444',
     border: 'none',
     color: '#fff',

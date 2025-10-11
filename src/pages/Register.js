@@ -5,7 +5,7 @@ import './Register.css';
 
 const styles = {
   wrapper: {
-    backgroundColor: '#e6f0fa',
+    backgroundColor: '#FFF2E6',
     minHeight: '100vh',
     display: 'flex',
     justifyContent: 'center',
@@ -25,7 +25,7 @@ const styles = {
   title: {
     fontSize: '24px',
     fontWeight: 'bold',
-    color: '#0077c2',
+    color: '#E06C31',
     margin: '0 0 10px 0'
   },
   subtitle: {
@@ -72,7 +72,7 @@ const styles = {
   },
   button: {
     width: '100%',
-    backgroundColor: '#0077c2',
+    backgroundColor: '#E06C31',
     color: '#fff',
     padding: '12px',
     borderRadius: '12px',
@@ -81,7 +81,7 @@ const styles = {
     fontWeight: '600',
     cursor: 'pointer',
     transition: 'all 0.3s ease',
-    boxShadow: '0 4px 10px rgba(0, 119, 194, 0.2)',
+    boxShadow: '0 4px 10px rgba(224, 108, 49, 0.2)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -103,7 +103,7 @@ const styles = {
   },
   link: {
     marginTop: '15px',
-    color: '#0077c2',
+    color: '#E06C31',
     cursor: 'pointer',
     fontSize: '14px',
     textDecoration: 'none',
@@ -168,7 +168,7 @@ const styles = {
     lineHeight: '1.5'
   },
   modalButton: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#E06C31',
     color: '#ffffff',
     border: 'none',
     padding: '11px 22px',
@@ -526,7 +526,7 @@ export default function Register() {
           
           input:focus, select:focus {
             outline: none !important;
-            border-color: #3b82f6 !important;
+            border-color: #E06C31 !important;
             box-shadow: 0 0 0 3px rgba(59,130,246,.1) !important;
           }
           

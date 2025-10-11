@@ -90,7 +90,7 @@ export default function ChatRoom() {
             onClick={() => window.history.back()}
             className="chatroom-back-button"
             style={{
-              background: '#f3f4f6',
+              background: '#FFF2E6',
               border: '1px solid #d1d5db',
               borderRadius: '6px',
               padding: '8px 12px',
@@ -121,7 +121,7 @@ export default function ChatRoom() {
                       ? "flex-end"
                       : "flex-start",
                   background:
-                    msg.sender_id === currentUserId ? "#3b82f6" : "#e5e7eb",
+                    msg.sender_id === currentUserId ? "#E06C31" : "#e5e7eb",
                   color: msg.sender_id === currentUserId ? "#fff" : "#111827",
                 }}
                 className={`chatroom-message ${msg.sender_id === currentUserId ? 'sent' : 'received'}`}
@@ -172,7 +172,7 @@ const styles = {
     flexDirection: "column",
     gap: "8px",
     padding: "10px",
-    background: "#f9fafb",
+    background: "#FFF2E6",
     borderRadius: "12px",
     overflowY: "auto",
   },
@@ -195,7 +195,7 @@ const styles = {
   sendBtn: {
     padding: "10px 16px",
     border: "none",
-    background: "#3b82f6",
+    background: "#E06C31",
     color: "#fff",
     borderRadius: "8px",
     cursor: "pointer",

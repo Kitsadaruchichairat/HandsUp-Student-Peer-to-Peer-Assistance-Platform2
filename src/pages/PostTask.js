@@ -228,7 +228,8 @@ export default function PostTask() {
   };
 
   return (
-    <>
+    // *** เพิ่ม div wrapper เพื่อคุมพื้นหลังเต็มหน้าจอ (#FFFBF8) ***
+    <div style={{ backgroundColor: '#FFFBF8', minHeight: '100vh' }}>
       <Navbar onLogout={() => {
         supabase.auth.signOut().then(() => { window.location.href = '/'; });
       }} />
@@ -479,7 +480,7 @@ export default function PostTask() {
           </div>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -487,8 +488,9 @@ export default function PostTask() {
 const styles = {
 
   page: {
-    backgroundColor: '#f8fafc',
-    minHeight: '100vh',
+    // *** แก้ไข: ลบ backgroundColor และ minHeight ออก เพื่อให้ div หลักควบคุมพื้นหลัง (#FFFBF8) ***
+    // backgroundColor: '#FFFFFF', // ถูกลบ
+    // minHeight: '100vh',        // ถูกลบ
     fontFamily: '"Inter", sans-serif',
     padding: '20px 0'
   },
@@ -499,7 +501,7 @@ const styles = {
     padding: '20px'
   },
   formCard: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#ffffff', // คงสีขาวเดิม
     borderRadius: '18px',
     padding: '32px',
     width: '100%',
@@ -601,7 +603,7 @@ const styles = {
     fontFamily: 'inherit'
   },
   submitButton: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#E06C31',
     color: '#fff',
     border: 'none',
     padding: '12px 26px',
@@ -637,7 +639,7 @@ const styles = {
     backdropFilter: 'blur(4px)'
   },
   modal: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#ffffff', // คงสีขาวเดิม
     borderRadius: '18px',
     padding: '28px',
     maxWidth: '380px',
@@ -676,7 +678,7 @@ const styles = {
     lineHeight: '1.5'
   },
   modalButton: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: '#E06C31',
     color: '#ffffff',
     border: 'none',
     padding: '11px 22px',
@@ -693,7 +695,7 @@ const styleSheet = document.createElement("style");
 styleSheet.innerText = `
 @keyframes spin { 0% { transform: rotate(0deg);} 100% { transform: rotate(360deg);} }
 @keyframes modalAppear { from { opacity: 0; transform: translateY(-20px) scale(0.95);} to { opacity: 1; transform: translateY(0) scale(1);} }
-input:focus, select:focus, textarea:focus { outline: none !important; border-color: #3b82f6 !important; box-shadow: 0 0 0 3px rgba(59,130,246,.1) !important; }
+input:focus, select:focus, textarea:focus { outline: none !important; border-color: #E06C31 !important; box-shadow: 0 0 0 3px rgba(224,108,49,.1) !important; }
 button:hover:not(:disabled) { transform: translateY(-2px) !important; box-shadow: 0 8px 25px rgba(0,0,0,.15) !important; }
 `;
 document.head.appendChild(styleSheet);

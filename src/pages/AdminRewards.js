@@ -8,7 +8,7 @@ const styles = {
     maxWidth: '1200px',
     margin: '30px auto',
     padding: '30px',
-    background: '#f0f2f5',
+    background: '#FFFFFF',
     borderRadius: '15px',
   },
   header: {
@@ -35,7 +35,7 @@ const styles = {
     width: '200px',
   },
   btnAdd: {
-    background: '#4CAF50',
+    background: '#E06C31',
     color: '#fff',
     border: 'none',
     borderRadius: '8px',
@@ -83,7 +83,7 @@ const styles = {
     border: 'none'
   },
   btnEdit: {
-    background: '#f39c12',
+    background: '#E06C31',
     color: '#fff',
     padding: '8px 16px',
     borderRadius: '6px',
