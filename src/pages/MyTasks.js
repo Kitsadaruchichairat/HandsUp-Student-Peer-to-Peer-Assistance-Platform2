@@ -3,35 +3,35 @@ import Navbar from '../components/Navbar';
 import supabase from '../supabaseClient';
 import { useNavigate, useLocation } from 'react-router-dom';
 import TaskDetailsModal from "../components/TaskDetailsModal";
-import { createExpiredTaskNotification } from './expiredTaskNotifications'; // ✅ แก้ไขพาธจาก ../ เป็น ./
+import { createExpiredTaskNotification } from './expiredTaskNotifications';
 import './MyTasks.css';
 
-export default function MyTasks() {
-    const [cancelStatus, setCancelStatus] = useState(null); // เพิ่ม state สำหรับการจัดการสถานะการยกเลิก
+// กำหนดสีส้มใหม่
+const PRIMARY_ORANGE = '#E06C31'; 
 
+export default function MyTasks() {
+    const [cancelStatus, setCancelStatus] = useState(null);
     const navigate = useNavigate();
-    const location = useLocation(); // เพิ่มบรรทัดนี้
+    const location = useLocation();
     const [currentUserId, setCurrentUserId] = useState(null);
     const [acceptedTasks, setAcceptedTasks] = useState([]);
     const [createdTasks, setCreatedTasks] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [activeTab, setActiveTab] = useState('accepted'); // 'accepted' หรือ 'created'
+    const [activeTab, setActiveTab] = useState('accepted');
     const [showCancelModal, setShowCancelModal] = useState(false);
     const [selectedTaskId, setSelectedTaskId] = useState(null);
     const [selectedTaskTitle, setSelectedTaskTitle] = useState('');
-    const [showDeleteModal, setShowDeleteModal] = useState(false); // New state for delete modal
-    const [selectedPostId, setSelectedPostId] = useState(null); // New state for selected post id
-    const [selectedPostTitle, setSelectedPostTitle] = useState(''); // New state for selected post title
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [selectedPostId, setSelectedPostId] = useState(null);
+    const [selectedPostTitle, setSelectedPostTitle] = useState('');
     const [taskDetails, setTaskDetails] = useState(null);
-    // ✅ เพิ่มบรรทัดนี้ลงไปพร้อมกับบรรทัดอื่นๆ ที่ประกาศ state
     const [currentUserName, setCurrentUserName] = useState('');
-    // ✅ เพิ่ม state สำหรับการแจ้งเตือนและ modal เมื่อภารกิจหมดอายุ
     const [showExpirationModal, setShowExpirationModal] = useState(false);
     const [expiredTaskId, setExpiredTaskId] = useState(null);
     const [expiredTaskTitle, setExpiredTaskTitle] = useState('');
 
 
-    // ✅ เพิ่มฟังก์ชันสำหรับสร้างการแจ้งเตือนภารกิจหมดอายุ
+    // ✅ ฟังก์ชันสำหรับสร้างการแจ้งเตือนภารกิจหมดอายุ (โค้ดเดิม)
     const createExpirationNotification = async (taskId, taskTitle, creatorId) => {
         try {
             const { data, error } = await supabase
@@ -54,13 +54,13 @@ export default function MyTasks() {
     };
 
 
-    // ✅ แก้ไขฟังก์ชัน handleRenewTask
+    // ✅ แก้ไขฟังก์ชัน handleRenewTask (โค้ดเดิม)
     const handleRenewTask = (taskId) => {
         // นำทางไปยังหน้าแก้ไขภารกิจ พร้อมส่ง taskId ไปด้วย
         navigate(`/editpost/${taskId}`, { state: { fromMyTasks: true } });
     };
 
-    // ✅ แก้ไขฟังก์ชัน handleDeleteTask
+    // ✅ แก้ไขฟังก์ชัน handleDeleteTask (โค้ดเดิม)
     const handleDeleteTask = (taskId, taskTitle) => {
         // ตั้งค่า state เพื่อแสดง modal ยืนยันการลบ
         setSelectedPostId(taskId);
@@ -68,13 +68,7 @@ export default function MyTasks() {
         setShowDeleteModal(true);
     };
 
-    // ฟังก์ชันอัปเดตจำนวนผู้สมัครในตาราง task_applications
-
-
-
-
-    // ดึงข้อมูลผู้ใช้ปัจจุบัน
-    // แก้ไขฟังก์ชันนี้ใน MyTasks.js
+    // ดึงข้อมูลผู้ใช้ปัจจุบัน (โค้ดเดิม)
     const fetchCurrentUser = async () => {
         try {
             const { data: { user }, error } = await supabase.auth.getUser();
@@ -101,8 +95,7 @@ export default function MyTasks() {
             return null;
         }
     };
-    // ✅ เพิ่มฟังก์ชันนี้ลงใน MyTasks.js
-    // ใช้สำหรับเรียกใช้ RPC เพื่อสร้างการแจ้งเตือนการยกเลิกภารกิจ
+    // ✅ เพิ่มฟังก์ชันนี้ลงใน MyTasks.js (โค้ดเดิม)
     const createCancellationNotification = async ({
         taskId,
         creatorUserId,
@@ -133,8 +126,7 @@ export default function MyTasks() {
         }
     };
 
-    // ดึงภารกิจที่รับมาแล้ว
-    // ดึงภารกิจที่รับมาแล้ว
+    // ดึงภารกิจที่รับมาแล้ว (โค้ดเดิม)
     const fetchCreatedTasks = async () => {
         if (!currentUserId) return;
 
@@ -177,14 +169,9 @@ export default function MyTasks() {
         }
     };
 
-
-
-
-
-
     const [checkedExpiredTasks, setCheckedExpiredTasks] = useState(new Set());
 
-    // ✅ useEffect ใหม่เพื่อตรวจสอบภารกิจที่หมดอายุและแจ้งเตือน
+    // ✅ useEffect ใหม่เพื่อตรวจสอบภารกิจที่หมดอายุและแจ้งเตือน (โค้ดเดิม)
     useEffect(() => {
         if (acceptedTasks.length > 0 || createdTasks.length > 0) {
             const now = new Date();
@@ -231,10 +218,7 @@ export default function MyTasks() {
 
     }, [currentUserId, location.state]);
 
-
-
-
-    // ยกเลิกการรับภารกิจ
+    // ยกเลิกการรับภารกิจ (โค้ดเดิม)
     const handleCancelApplication = (taskId, taskTitle) => {
         setSelectedTaskId(taskId);
         setSelectedTaskTitle(taskTitle);
@@ -259,9 +243,7 @@ export default function MyTasks() {
     };
 
 
-
-    // ✅ แก้ไขฟังก์ชัน confirmCancelApplication
-    // ✅ แก้ไขฟังก์ชัน confirmCancelApplication
+    // ✅ แก้ไขฟังก์ชัน confirmCancelApplication (โค้ดเดิม)
     const confirmCancelApplication = async () => {
         try {
             setCancelStatus('กำลังยกเลิก...');
@@ -352,14 +334,14 @@ export default function MyTasks() {
     };
 
 
-    // ✅ ฟังก์ชันสำหรับแสดง Modal แจ้งเตือนเมื่อภารกิจหมดอายุ
+    // ✅ ฟังก์ชันสำหรับแสดง Modal แจ้งเตือนเมื่อภารกิจหมดอายุ (โค้ดเดิม)
     const showExpirationNotificationModal = (taskId, taskTitle) => {
         setExpiredTaskId(taskId);
         setExpiredTaskTitle(taskTitle);
         setShowExpirationModal(true);
     };
 
-    // ✅ ฟังก์ชันเมื่อกดปุ่มแก้ไขใน Modal
+    // ✅ ฟังก์ชันเมื่อกดปุ่มแก้ไขใน Modal (โค้ดเดิม)
     const handleEditExpiredTask = async () => {
         if (expiredTaskId) {
             const oneWeekFromNow = new Date();
@@ -389,7 +371,7 @@ export default function MyTasks() {
     };
 
 
-    // ฟังก์ชันสำหรับลบโพสต์ (นำมาจาก Home.js)
+    // ฟังก์ชันสำหรับลบโพสต์ (นำมาจาก Home.js) (โค้ดเดิมที่แก้ไข Foreign Key แล้ว)
     const handleDeletePost = (postId, postTitle) => {
         setSelectedPostId(postId);
         setSelectedPostTitle(postTitle);
@@ -519,14 +501,16 @@ export default function MyTasks() {
 
             <div style={styles.page}>
                 <div style={styles.container} className="mytasks-container">
-                    <h1 style={styles.title} className="mytasks-title">ภารกิจของฉัน</h1>
+                    {/* ✅ แก้ไขสีตรงนี้เป็น PRIMARY_ORANGE */}
+                    <h1 style={{...styles.title, color: PRIMARY_ORANGE}} className="mytasks-title">ภารกิจของฉัน</h1>
 
                     {/* แท็บเลือก */}
                     <div style={styles.tabContainer} className="mytasks-tabs">
                         <button
                             style={{
                                 ...styles.tab,
-                                backgroundColor: activeTab === 'accepted' ? '#FF6600' : 'transparent',
+                                // ✅ แก้ไขสีตรงนี้เป็น PRIMARY_ORANGE
+                                backgroundColor: activeTab === 'accepted' ? PRIMARY_ORANGE : 'transparent',
                                 color: activeTab === 'accepted' ? '#fff' : '#64748b'
                             }}
                             className="mytasks-tab"
@@ -537,7 +521,8 @@ export default function MyTasks() {
                         <button
                             style={{
                                 ...styles.tab,
-                                backgroundColor: activeTab === 'created' ? '#FF6600' : 'transparent',
+                                // ✅ แก้ไขสีตรงนี้เป็น PRIMARY_ORANGE
+                                backgroundColor: activeTab === 'created' ? PRIMARY_ORANGE : 'transparent',
                                 color: activeTab === 'created' ? '#fff' : '#64748b'
                             }}
                             className="mytasks-tab"
@@ -558,7 +543,8 @@ export default function MyTasks() {
                                     <span style={{ fontSize: '48px', marginBottom: '16px' }}>📋</span>
                                     <p style={styles.emptyText} className="mytasks-empty-title">คุณยังไม่ได้รับภารกิจใดๆ</p>
                                     <button
-                                        style={styles.emptyButton}
+                                        // ✅ แก้ไขสีตรงนี้เป็น PRIMARY_ORANGE
+                                        style={{...styles.emptyButton, background: PRIMARY_ORANGE}}
                                         className="mytasks-empty-button"
                                         onClick={() => navigate('/home')}
                                     >
@@ -661,7 +647,8 @@ export default function MyTasks() {
                                     <span style={{ fontSize: '48px', marginBottom: '16px' }}>✏️</span>
                                     <p style={styles.emptyText}>คุณยังไม่ได้สร้างภารกิจใดๆ</p>
                                     <button
-                                        style={styles.emptyButton}
+                                        // ✅ แก้ไขสีตรงนี้เป็น PRIMARY_ORANGE
+                                        style={{...styles.emptyButton, background: PRIMARY_ORANGE}}
                                         onClick={() => navigate('/post-task')}
                                     >
                                         สร้างภารกิจ
@@ -738,7 +725,8 @@ export default function MyTasks() {
                                                         ดูรายละเอียด
                                                     </button>
                                                     <button
-                                                        style={styles.editBtn}
+                                                        // ✅ แก้ไขสีตรงนี้เป็น PRIMARY_ORANGE
+                                                        style={{...styles.editBtn, background: PRIMARY_ORANGE}}
                                                         onClick={() => navigate(`/editpost/${task.id}`)}
                                                     >
                                                         แก้ไข
@@ -758,9 +746,6 @@ export default function MyTasks() {
                                     })}
                                 </div>
                             )}
-
-
-
                         </div>
                     )}
                 </div>
@@ -912,7 +897,8 @@ const styles = {
     title: {
         fontSize: '28px',
         marginBottom: '24px',
-        color: '#FF6600',
+        // ✅ เปลี่ยนจาก #FF6600 เป็น #E06C31 
+        color: PRIMARY_ORANGE, 
         fontWeight: '700'
     },
     tabContainer: {
@@ -950,15 +936,15 @@ const styles = {
         display: 'flex',
         flexDirection: 'column',
         gap: '10px',
-        position: 'relative' // เพิ่ม position: 'relative' เพื่อให้อ้างอิงตำแหน่งไอคอนได้
+        position: 'relative'
     },
-    deleteIconContainer: { // New style for delete icon container
+    deleteIconContainer: { 
         position: 'absolute',
         top: '12px',
         right: '12px',
         zIndex: 10
     },
-    deleteIconButton: { // New style for the button
+    deleteIconButton: { 
         backgroundColor: 'transparent',
         border: 'none',
         fontSize: '20px',
@@ -1081,7 +1067,8 @@ const styles = {
     },
     editBtn: {
         flex: 1,
-        background: '#FF6600',
+        // ✅ เปลี่ยนจาก #FF6600 เป็น #E06C31 
+        background: PRIMARY_ORANGE,
         color: '#fff',
         border: 'none',
         padding: '10px 12px',
@@ -1105,7 +1092,8 @@ const styles = {
         marginBottom: '20px'
     },
     emptyButton: {
-        background: '#FF6600',
+        // ✅ เปลี่ยนจาก #FF6600 เป็น #E06C31 
+        background: PRIMARY_ORANGE,
         color: '#fff',
         border: 'none',
         padding: '12px 24px',
