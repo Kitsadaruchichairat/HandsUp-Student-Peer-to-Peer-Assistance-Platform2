@@ -149,7 +149,9 @@ export default function MyTasks() {
                 urgency, 
                 category, 
                 faculty, 
-                description
+                description,
+                 reward_points, 
+                deadline
             `)
                 .eq('creator_id', currentUserId)
                 .order('created_at', { ascending: false });

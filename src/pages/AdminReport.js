@@ -203,7 +203,7 @@ const styles = {
   tabButtonActive: {
     backgroundColor: '#fff',
     boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
-    borderColor: '#ced4da',
+    border: '#ced4da',
   }
 };
 
@@ -262,7 +262,7 @@ export default function AdminReport() {
       setUserReports(data || []);
     }
   };
-  
+
   // ใช้ useEffect เพื่อดึงข้อมูลเมื่อ reportType เปลี่ยน
   useEffect(() => {
     setLoading(true);
@@ -302,24 +302,35 @@ export default function AdminReport() {
   const handleUpdateStatus = async () => {
     if (!editId) return;
     const tableToUpdate = reportType === 'task' ? 'reports' : 'user_reports';
+
+    // 1. สร้าง Payload สำหรับการอัปเดตสถานะ
+    const updatePayload = { status: editStatus };
+
+    // 2. เพิ่ม updated_at เฉพาะเมื่อเป็น 'รายงานภารกิจ' เท่านั้น
+    if (reportType === 'task') {
+      updatePayload.updated_at = new Date().toISOString();
+    }
+
     const { error } = await supabase
       .from(tableToUpdate)
-      .update({ status: editStatus, updated_at: new Date().toISOString() })
+      .update(updatePayload) // ใช้งาน Payload ที่ถูกต้องตามประเภทรายงาน
       .eq('id', editId);
-    
+
     if (error) {
       console.error('Error updating status:', error.message);
     } else {
       setEditId(null);
       if (reportType === 'task') {
-        fetchTaskReports();
+        await fetchTaskReports();
       } else {
-        fetchUserReports();
+        await fetchUserReports();
       }
     }
   };
 
+  // ✅ แก้ไขฟังก์ชัน handleDeleteReport
   const handleDeleteReport = async (id) => {
+    // ตรวจสอบชื่อตารางที่ถูกต้อง
     const tableToDelete = reportType === 'task' ? 'reports' : 'user_reports';
     const { error } = await supabase
       .from(tableToDelete)
@@ -329,10 +340,11 @@ export default function AdminReport() {
       console.error('Error deleting report:', error.message);
     } else {
       setConfirmDeleteId(null);
+      // เรียก fetch reports ให้ถูกประเภท
       if (reportType === 'task') {
-        fetchTaskReports();
+        await fetchTaskReports(); // ✅ เพิ่ม await
       } else {
-        fetchUserReports();
+        await fetchUserReports(); // ✅ เพิ่ม await
       }
     }
   };
@@ -340,20 +352,20 @@ export default function AdminReport() {
   if (loading) {
     return <div style={{ textAlign: 'center', marginTop: '50px' }}>กำลังโหลดรายงาน...</div>;
   }
-  
+
   return (
     <div style={styles.container} className="adminreport-container">
       <div style={styles.header}>
         <h2 style={styles.title}>จัดการรายงาน</h2>
         <div style={styles.tabContainer}>
           <button
-            style={{...styles.tabButton, ...(reportType === 'task' ? styles.tabButtonActive : {})}}
+            style={{ ...styles.tabButton, ...(reportType === 'task' ? styles.tabButtonActive : {}) }}
             onClick={() => setReportType('task')}
           >
             รายงานภารกิจ
           </button>
           <button
-            style={{...styles.tabButton, ...(reportType === 'user' ? styles.tabButtonActive : {})}}
+            style={{ ...styles.tabButton, ...(reportType === 'user' ? styles.tabButtonActive : {}) }}
             onClick={() => setReportType('user')}
           >
             รายงานผู้ใช้
@@ -390,7 +402,7 @@ export default function AdminReport() {
                   <i className="fa-solid fa-pen-to-square"></i> เปลี่ยนสถานะ
                 </button>
                 <button
-                  style={{...styles.actionButton, backgroundColor: '#c0392b'}}
+                  style={{ ...styles.actionButton, backgroundColor: '#c0392b' }}
                   className="adminreport-button"
                   onClick={() => setConfirmDeleteId(r.id)}
                 >
@@ -398,7 +410,7 @@ export default function AdminReport() {
                 </button>
               </div>
             </div>
-            
+
             <div style={styles.cardContent}>
               <div style={styles.infoRow}>
                 <p style={styles.infoLabel}>ผู้รายงาน:</p>
