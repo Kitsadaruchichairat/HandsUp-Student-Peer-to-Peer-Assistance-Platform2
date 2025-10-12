@@ -112,10 +112,10 @@ export default function AdminLayout() {
 
   const menu = [
     { label: 'แดชบอร์ด', icon: <FaChartBar />, path: '/HomeAdmin' },
-    { label: 'จัดการผู้ใช้', icon: <FaUsers />, path: '/admin/users' },
+    { label: 'จัดการผู้ใช้และภารกิจ', icon: <FaUsers />, path: '/admin/users' },
     { label: 'จัดการรางวัล', icon: <FaGift />, path: '/admin/rewards' },
     { label: 'ดูรายงาน', icon: <FaChartBar />, path: '/admin/report' },
-    { label: 'ตั้งค่า', icon: <FaCog />, path: '/admin/settings' }
+    
   ];
 
   const activePath = location.pathname;
