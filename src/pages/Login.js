@@ -136,10 +136,12 @@ const styles = {
     margin: 0
   },
   modalMessage: {
+    // ต้องเพิ่ม whitespace: 'pre-wrap' เพื่อให้ \n แสดงผลเป็นขึ้นบรรทัดใหม่
     fontSize: '15px',
     color: '#6b7280',
     marginBottom: '22px',
-    lineHeight: '1.5'
+    lineHeight: '1.5',
+    whiteSpace: 'pre-wrap' 
   },
   modalButton: {
     backgroundColor: '#3b82f6',
@@ -175,6 +177,7 @@ const Modal = ({ message, onClose, type = 'error' }) => {
             {isError ? 'เกิดข้อผิดพลาด' : 'สำเร็จ!'}
           </h3>
         </div>
+        {/* ใช้ styles.modalMessage ที่มีการกำหนด whiteSpace: 'pre-wrap' */}
         <p style={styles.modalMessage} className="login-modal-message">{message}</p>
         <button style={styles.modalButton} className="login-modal-button" onClick={onClose}>
           ตกลง
@@ -202,6 +205,7 @@ export default function Login() {
     setLoading(true);
 
     try {
+      // 1. เข้าสู่ระบบด้วย Supabase Auth
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
         email,
         password
@@ -213,10 +217,10 @@ export default function Login() {
         return;
       }
 
-      // Check user's verification status
+      // 2. ดึงข้อมูลผู้ใช้ (is_verified และ account_status)
       const { data: userData, error: userError } = await supabase
         .from('users')
-        .select('is_verified')
+        .select('is_verified, account_status') // ดึง account_status
         .eq('auth_id', authData.user.id)
         .single();
       
@@ -226,8 +230,20 @@ export default function Login() {
         setLoading(false);
         return;
       }
+      
+      // 3. ตรวจสอบสถานะบัญชี (Account Status Check)
+      if (userData?.account_status === 'banned') {
+        // *** แก้ไขข้อความเพื่อแยกบรรทัดด้วย \n ***
+        showModalMessage(
+          'บัญชีของคุณถูกระงับการใช้งาน\nโปรดติดต่อผู้ดูแลระบบเพื่อขอข้อมูลเพิ่มเติม', 
+          'error'
+        );
+        // ไม่ต้องนำทางไปไหน
+        setLoading(false);
+        return;
+      }
 
-      // Navigate based on verification status
+      // 4. นำทางตามสถานะการยืนยันตัวตน (Verification Status Check)
       if (userData?.is_verified) {
         navigate('/home');
       } else {
