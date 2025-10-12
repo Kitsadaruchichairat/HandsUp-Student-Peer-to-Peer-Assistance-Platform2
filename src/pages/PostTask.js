@@ -121,6 +121,13 @@ export default function PostTask() {
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    // ตรวจสอบว่าฟิลด์ที่กำลังเปลี่ยนแปลงเป็นฟิลด์ที่ต้องการตัวเลขหรือไม่
+    if (name === 'reward_points' || name === 'max_applicants') {
+      // แปลงเป็น Integer ทันที หากแปลงไม่ได้ให้เก็บเป็น String ว่างไปก่อน
+      const numValue = value === '' ? '' : parseInt(value, 10);
+      setFormData(prev => ({ ...prev, [name]: numValue }));
+      return; // ออกจากฟังก์ชัน
+    }
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
@@ -173,6 +180,7 @@ export default function PostTask() {
         urgency: formData.urgency,
         creator_id: formData.creator_id, // ค่านี้แหละที่เราอยากตรวจสอบ
         posted_by: formData.posted_by,
+        max_applicants: parseInt(formData.max_applicants, 10) || 1, // 👈 เพิ่มการแปลงเป็น Integer ที่นี่
         image_urls: imageUrl ? [imageUrl] : []
       };
 
@@ -371,7 +379,7 @@ export default function PostTask() {
                     <option value="สำนักวิชาสาธารณสุขศาสตร์">สำนักวิชาสาธารณสุขศาสตร์</option>
                     <option value="สำนักวิชาเทคโนโลยีสังคม">สำนักวิชาเทคโนโลยีสังคม</option>
                     {/* *** เพิ่มตัวเลือก "อื่น ๆ" ที่นี่ *** */}
-                    <option value="อื่นๆ">อื่น ๆ</option> 
+                    <option value="อื่นๆ">อื่น ๆ</option>
                   </select>
                 </div>
               </div>
@@ -425,7 +433,7 @@ export default function PostTask() {
                   disabled={loading}
                 />
               </div>
-              
+
               {/* ระดับความเร่งด่วน */}
               <div style={styles.inputGroup}>
                 <label style={styles.label}>ระดับความเร่งด่วน</label>
