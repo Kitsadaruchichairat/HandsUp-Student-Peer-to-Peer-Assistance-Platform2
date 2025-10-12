@@ -899,7 +899,7 @@ const styles = {
         fontFamily: 'inherit'
     },
     page: {
-        backgroundColor: '#FFF2E6',
+        backgroundColor: '#FFFBF8',
         minHeight: '100vh',
         fontFamily: '"Inter", sans-serif',
         paddingBottom: '40px'
