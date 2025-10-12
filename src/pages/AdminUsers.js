@@ -54,21 +54,19 @@ const sb = supabase.auth ? supabase : supabase.default;
 
     // ✅ ฟังก์ชันดึงรายงานภารกิจ
    const fetchTaskReports = async () => {
-    // 💡 เพิ่ม .rpc('revalidate_supabase_cache') หรือ .from('dummy_table').select()
-    // แต่เพื่อความเรียบง่ายและเน้นการใช้งาน React, เราจะทำแค่ดึงข้อมูล
-    
-    // เราจะใช้การดึงข้อมูลตามปกติ แต่ถ้ายังมีปัญหาอีก อาจต้องรัน fetchUsers() 
-    // หรือลอง Force RLS Policy Update ใน Supabase
+    // ...
     const { data, error } = await sb.from('reports') 
-            .select(`
-                id,
-                reported_task_id,
-                reason,
-                created_at,
-                tasks:reported_task_id(title, image_urls) 
-            `)
-            .eq('status', 'pending') 
-            .order('created_at', { ascending: false });
+        .select(`
+            id,
+            reported_task_id,
+            reason,
+            created_at,
+            reporter_id,
+            tasks:reported_task_id(title, image_urls),
+            users:reporter_id(username) 
+        `)
+        .eq('status', 'pending') 
+        .order('created_at', { ascending: false });
 
     if (error) {
         console.error("Error fetching task reports:", error);
@@ -214,45 +212,52 @@ const sb = supabase.auth ? supabase : supabase.default;
     );
 
     const TaskManagementUI = (
-        <div style={styles.mainContent}>
-            <h1 style={styles.title}>Task Reports Management</h1>
-            <p style={styles.subtitle}>จัดการภารกิจที่ถูกรายงานทั้งหมด</p>
-            {loading ? (
-                <p style={styles.loading}>กำลังโหลดรายงานภารกิจ...</p>
-            ) : taskReports.length === 0 ? (
-                <p style={styles.emptyState}>ไม่มีภารกิจที่ถูกรายงานในขณะนี้</p>
-            ) : (
-                <div style={styles.grid}>
-                    {taskReports.map(report => (
-                        <div key={report.id} style={styles.taskCard}>
-                            <div style={styles.taskCardHeader}>
-                                <h3 style={styles.taskTitle}>{report.tasks?.title || 'ภารกิจที่ถูกลบไปแล้ว'}</h3>
-                                <p style={styles.reportReason}>เหตุผล: {report.reason}</p>
-                            </div>
-                            <div style={styles.taskCardContent}>
-                                {report.tasks?.image_urls?.[0] && (
-                                    <img
-                                        src={report.tasks.image_urls[0]}
-                                        alt="Task Image"
-                                        style={styles.taskImage}
-                                    />
-                                )}
-                                <p style={styles.reportMeta}>
-                                    รายงานเมื่อ: {new Date(report.created_at).toLocaleDateString()}
-                                </p>
-                            </div>
-                            <button
-                                onClick={() => handleDeleteTask(report.reported_task_id, report.id,report.tasks?.title|| 'ไม่พบชื่อ')}
-                                style={styles.deleteTaskButton}
-                            >
-                                <FaTrashAlt style={{ marginRight: '8px' }} /> ลบภารกิจ
-                            </button>
+    <div style={styles.mainContent}>
+        <h1 style={styles.title}>Task Reports Management</h1>
+        <p style={styles.subtitle}>จัดการภารกิจที่ถูกรายงานทั้งหมด</p>
+        {loading ? (
+            <p style={styles.loading}>กำลังโหลดรายงานภารกิจ...</p>
+        ) : taskReports.length === 0 ? (
+            <p style={styles.emptyState}>ไม่มีภารกิจที่ถูกรายงานในขณะนี้</p>
+        ) : (
+            <div style={styles.grid}>
+                {taskReports.map(report => (
+                    <div key={report.id} style={styles.taskCard}>
+                        <div style={styles.taskCardHeader}>
+                            <h3 style={styles.taskTitle}>{report.tasks?.title || 'ภารกิจที่ถูกลบไปแล้ว'}</h3>
+                            {/* ✅ ส่วนที่เพิ่ม: แสดงชื่อผู้รายงาน */}
+                            <p style={styles.reportReporter}>
+                                🧑‍💻 ผู้รายงาน: 
+                                <span style={{ fontWeight: '600', color: '#10b981' }}>
+                                    {report.users?.username || 'ไม่ระบุชื่อ'}
+                                </span>
+                            </p> 
+                            <p style={styles.reportReason}>เหตุผล: {report.reason}</p>
                         </div>
-                    ))}
-                </div>
-            )}
-        </div>
-    );
+                        <div style={styles.taskCardContent}>
+                            {report.tasks?.image_urls?.[0] && (
+                                <img
+                                    src={report.tasks.image_urls[0]}
+                                    alt="Task Image"
+                                    style={styles.taskImage}
+                                />
+                            )}
+                            <p style={styles.reportMeta}>
+                                รายงานเมื่อ: {new Date(report.created_at).toLocaleDateString()}
+                            </p>
+                        </div>
+                        <button
+                            onClick={() => handleDeleteTask(report.reported_task_id, report.id, report.tasks?.title || 'ไม่พบชื่อ')}
+                            style={styles.deleteTaskButton}
+                        >
+                            <FaTrashAlt style={{ marginRight: '8px' }} /> ลบภารกิจ
+                        </button>
+                    </div>
+                ))}
+            </div>
+        )}
+    </div>
+);
 
 
     // ------------------------------------
@@ -297,6 +302,11 @@ const styles = {
         color: '#1f2937',
         marginBottom: '2rem',
         textAlign: 'center',
+    },
+     reportReporter: {
+        fontSize: '0.9rem',
+        color: '#4b5563',
+        margin: '5px 0',
     },
     tabContainer: {
         display: 'flex',
