@@ -201,7 +201,8 @@ export default function PostTask() {
         deadline: '',
         urgency: 'ไม่ด่วน',
         creator_id: prev.creator_id,
-        posted_by: prev.posted_by
+        posted_by: prev.posted_by,
+        max_applicants: 1 // คืนค่าเริ่มต้น max_applicants
       }));
       removeImage();
 
@@ -222,7 +223,8 @@ export default function PostTask() {
       deadline: '',
       urgency: 'ไม่ด่วน',
       creator_id: prev.creator_id,
-      posted_by: prev.posted_by
+      posted_by: prev.posted_by,
+      max_applicants: 1 // คืนค่าเริ่มต้น max_applicants
     }));
     removeImage();
   };
@@ -368,6 +370,8 @@ export default function PostTask() {
                     <option value="สำนักวิชาทันตแพทยศาสตร์">สำนักวิชาทันตแพทยศาสตร์</option>
                     <option value="สำนักวิชาสาธารณสุขศาสตร์">สำนักวิชาสาธารณสุขศาสตร์</option>
                     <option value="สำนักวิชาเทคโนโลยีสังคม">สำนักวิชาเทคโนโลยีสังคม</option>
+                    {/* *** เพิ่มตัวเลือก "อื่น ๆ" ที่นี่ *** */}
+                    <option value="อื่นๆ">อื่น ๆ</option> 
                   </select>
                 </div>
               </div>
