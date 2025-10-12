@@ -96,6 +96,18 @@ const styles = {
     fontWeight: 'bold',
     transition: 'background-color 0.2s',
   },
+  secondaryButton: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    padding: '8px 14px',
+    borderRadius: 8,
+    border: '1px solid #e2e8f0',
+    color: '#0f172a',
+    backgroundColor: '#f8fafc',
+    cursor: 'pointer',
+    fontWeight: 'bold'
+  },
   cardContent: {
     marginBottom: 16
   },
@@ -204,18 +216,109 @@ const styles = {
     backgroundColor: '#fff',
     boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
     border: '#ced4da',
-  }
+  },
+
+  /* ====== เพิ่มสไตล์สำหรับหน้าแสดงรายละเอียดโพสต์ ====== */
+  backBtn: {
+    background: 'transparent',
+    border: '1px solid #e2e8f0',
+    color: '#0f172a',
+    padding: '8px 12px',
+    borderRadius: 10,
+    cursor: 'pointer',
+    fontWeight: 700,
+    marginBottom: 12
+  },
+  detailWrap: {
+    background: '#fff',
+    borderRadius: 18,
+    border: '1px solid #eef2f7',
+    boxShadow: '0 8px 24px rgba(2,6,23,0.06)',
+    padding: 20
+  },
+  badgeRow: { display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 },
+  badge: {
+    fontSize: 12,
+    fontWeight: 700,
+    padding: '4px 10px',
+    borderRadius: 999
+  },
+  hero: {
+    width: '100%',
+    height: 220,
+    borderRadius: 12,
+    objectFit: 'cover',
+    background: '#f1f5f9',
+    display: 'block'
+  },
+  h1: { fontSize: 24, fontWeight: 800, margin: '14px 0 4px', color: '#0f172a' },
+  sub: { color: '#475569', margin: '0 0 12px' },
+  gridBox: {
+    border: '1px solid #e2e8f0',
+    background: '#f8fafc',
+    borderRadius: 12,
+    padding: 16,
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr 1fr',
+    gap: 12,
+    marginTop: 12
+  },
+  gridItem: { fontSize: 14 },
+  label: { color: '#64748b', marginBottom: 6, display: 'block' },
+  strong: { fontWeight: 800, color: '#0f172a' },
 };
 
 export default function AdminReport() {
   const [reports, setReports] = useState([]);
-  const [userReports, setUserReports] = useState([]); // สถานะใหม่สำหรับรายงานผู้ใช้
-  const [reportType, setReportType] = useState('task'); // สถานะเพื่อเลือกว่าจะแสดงรายงานประเภทไหน
+  const [userReports, setUserReports] = useState([]);
+  const [reportType, setReportType] = useState('task');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [editId, setEditId] = useState(null);
   const [editStatus, setEditStatus] = useState('pending');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+
+  // ▼▼▼ state ใหม่สำหรับ “ดูรายละเอียดโพสต์” ▼▼▼
+  const [previewTask, setPreviewTask] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+
+  const toArray = (v) => {
+    if (!v) return [];
+    if (Array.isArray(v)) return v;
+    try {
+      const p = JSON.parse(v);
+      return Array.isArray(p) ? p : [v];
+    } catch { return [v]; }
+  };
+
+  const formatDate = (d) => {
+    if (!d) return '-';
+    try {
+      return new Date(d).toLocaleDateString('th-TH', { day: '2-digit', month: 'long', year: 'numeric' });
+    } catch { return d; }
+  };
+
+  const openTaskPreview = async (taskId) => {
+    setPreviewLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('tasks')
+        .select(`
+          id, title, description, image_urls, urgency, category, faculty,
+          reward_points, deadline, status, max_applicants, current_applicants
+        `)
+        .eq('id', taskId)
+        .maybeSingle();
+      if (error || !data) {
+        alert('ไม่พบโพสต์ที่ถูกรายงาน');
+        return;
+      }
+      setPreviewTask(data);
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+  // ▲▲▲ state/ฟังก์ชันของ “ดูรายละเอียดโพสต์” ▲▲▲
 
   const fetchTaskReports = async () => {
     const { data, error } = await supabase
@@ -263,7 +366,6 @@ export default function AdminReport() {
     }
   };
 
-  // ใช้ useEffect เพื่อดึงข้อมูลเมื่อ reportType เปลี่ยน
   useEffect(() => {
     setLoading(true);
     const fetchAllData = async () => {
@@ -302,35 +404,24 @@ export default function AdminReport() {
   const handleUpdateStatus = async () => {
     if (!editId) return;
     const tableToUpdate = reportType === 'task' ? 'reports' : 'user_reports';
-
-    // 1. สร้าง Payload สำหรับการอัปเดตสถานะ
     const updatePayload = { status: editStatus };
-
-    // 2. เพิ่ม updated_at เฉพาะเมื่อเป็น 'รายงานภารกิจ' เท่านั้น
-    if (reportType === 'task') {
-      updatePayload.updated_at = new Date().toISOString();
-    }
+    if (reportType === 'task') updatePayload.updated_at = new Date().toISOString();
 
     const { error } = await supabase
       .from(tableToUpdate)
-      .update(updatePayload) // ใช้งาน Payload ที่ถูกต้องตามประเภทรายงาน
+      .update(updatePayload)
       .eq('id', editId);
 
     if (error) {
       console.error('Error updating status:', error.message);
     } else {
       setEditId(null);
-      if (reportType === 'task') {
-        await fetchTaskReports();
-      } else {
-        await fetchUserReports();
-      }
+      if (reportType === 'task') await fetchTaskReports();
+      else await fetchUserReports();
     }
   };
 
-  // ✅ แก้ไขฟังก์ชัน handleDeleteReport
   const handleDeleteReport = async (id) => {
-    // ตรวจสอบชื่อตารางที่ถูกต้อง
     const tableToDelete = reportType === 'task' ? 'reports' : 'user_reports';
     const { error } = await supabase
       .from(tableToDelete)
@@ -340,18 +431,85 @@ export default function AdminReport() {
       console.error('Error deleting report:', error.message);
     } else {
       setConfirmDeleteId(null);
-      // เรียก fetch reports ให้ถูกประเภท
-      if (reportType === 'task') {
-        await fetchTaskReports(); // ✅ เพิ่ม await
-      } else {
-        await fetchUserReports(); // ✅ เพิ่ม await
-      }
+      if (reportType === 'task') await fetchTaskReports();
+      else await fetchUserReports();
     }
   };
 
   if (loading) {
     return <div style={{ textAlign: 'center', marginTop: '50px' }}>กำลังโหลดรายงาน...</div>;
   }
+
+  // ============= โหมดแสดง “รายละเอียดโพสต์” =============
+  if (previewTask) {
+    const imgs = toArray(previewTask.image_urls);
+    const urgency = (previewTask.urgency || 'ไม่ด่วน').trim();
+
+    return (
+      <div style={styles.container}>
+        <button style={styles.backBtn} onClick={() => setPreviewTask(null)}>← กลับ</button>
+
+        <div style={styles.detailWrap}>
+          <div style={styles.badgeRow}>
+            <span style={{ ...styles.badge, background: '#E7F1FF', color: '#1D4ED8' }}>
+              เปิดรับสมัคร
+            </span>
+            <span
+              style={{
+                ...styles.badge,
+                background: urgency === 'ด่วน' ? '#FEE2E2' : urgency === 'ปานกลาง' ? '#FEF3C7' : '#DCFCE7',
+                color: urgency === 'ด่วน' ? '#B91C1C' : urgency === 'ปานกลาง' ? '#92400E' : '#166534'
+              }}
+            >
+              {urgency}
+            </span>
+          </div>
+
+          {previewLoading ? (
+            <div style={{ color: '#64748b' }}>กำลังโหลดโพสต์…</div>
+          ) : (
+            <>
+              {imgs.length > 0 ? (
+                <img src={imgs[0]} alt="" style={styles.hero} />
+              ) : (
+                <div style={{ ...styles.hero, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#94a3b8' }}>
+                  🖼️
+                </div>
+              )}
+
+              <h1 style={styles.h1}>{previewTask.title}</h1>
+              <p style={styles.sub}>รายละเอียดภารกิจ</p>
+              <p style={{ color: '#0f172a', marginTop: 4 }}>{previewTask.description || '-'}</p>
+
+              <div style={styles.gridBox}>
+                <div style={styles.gridItem}>
+                  <span style={styles.label}>ประเภท</span>
+                  <span style={styles.strong}>#{previewTask.category || '-'}</span>
+                </div>
+                <div style={styles.gridItem}>
+                  <span style={styles.label}>คณะ</span>
+                  <span style={styles.strong}>#{previewTask.faculty || '-'}</span>
+                </div>
+                <div style={styles.gridItem}>
+                  <span style={styles.label}>แต้มรางวัล</span>
+                  <span style={{ ...styles.strong, color: '#059669' }}>{previewTask.reward_points || 0} แต้ม</span>
+                </div>
+                <div style={styles.gridItem}>
+                  <span style={styles.label}>วันที่สิ้นสุด</span>
+                  <span style={styles.strong}>{formatDate(previewTask.deadline)}</span>
+                </div>
+                <div style={styles.gridItem}>
+                  <span style={styles.label}>จำนวนผู้สมัคร</span>
+                  <span style={styles.strong}>{previewTask.current_applicants || 0} / {previewTask.max_applicants || 1}</span>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+  // =======================================================
 
   return (
     <div style={styles.container} className="adminreport-container">
@@ -379,6 +537,7 @@ export default function AdminReport() {
           onChange={e => setSearch(e.target.value)}
         />
       </div>
+
       <div style={styles.list} className="adminreport-table">
         {filteredReports.length === 0 && <div style={{ textAlign: 'center', color: '#555' }}>ไม่มีรายงาน</div>}
         {filteredReports.map(r => (
@@ -394,6 +553,17 @@ export default function AdminReport() {
                 </div>
               </div>
               <div style={styles.buttonGroup} className="adminreport-actions">
+                {/* ปุ่มใหม่: ดูรายละเอียดโพสต์ (เฉพาะรายงานภารกิจ) */}
+                {reportType === 'task' && r.reported_task_id && (
+                  <button
+                    style={styles.secondaryButton}
+                    onClick={() => openTaskPreview(r.reported_task_id)}
+                    title="ดูรายละเอียดโพสต์"
+                  >
+                    ดูรายละเอียดโพสต์
+                  </button>
+                )}
+
                 <button
                   style={styles.actionButton}
                   className="adminreport-button"
