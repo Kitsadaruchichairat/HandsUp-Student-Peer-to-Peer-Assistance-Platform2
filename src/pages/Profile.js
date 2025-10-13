@@ -203,12 +203,14 @@ const handleSelectAvatar = async (e) => {
     console.log('Fetching missions for user:', userId);
     
     try {
-      // ดึงภารกิจที่ผู้ใช้เกี่ยวข้องสำหรับปฏิทิน (ยังคงใช้ task_applications)
+      // 1. ดึงภารกิจที่ผู้ใช้เกี่ยวข้องสำหรับปฏิทิน (ยังคงใช้ task_applications)
       const { data: fullMissionsData, error: fullError } = await supabase
         .from('task_applications')
+        // *** แก้ไข: ลบคอมเมนต์ใน select ออก ***
         .select(`
           id,
           status,
+          task_id,
           tasks!inner (
             id,
             title,
@@ -232,12 +234,53 @@ const handleSelectAvatar = async (e) => {
         const hasValidTask = app.tasks && app.tasks.deadline;
         return hasValidTask;
       });
+      
+      // === START: การแก้ไขเพื่อดึงสถานะจาก task_confirmations ===
+      const taskIds = validMissions.map(m => m.task_id).filter(id => id);
 
-      console.log('Valid missions:', validMissions);
-      setMissions(validMissions);
+      let confirmationData = [];
+      if (taskIds.length > 0) {
+          const { data: confirmations, error: confirmError } = await supabase
+              .from('task_confirmations')
+              .select(`
+                  task_id,
+                  creator_confirmed,
+                  helper_confirmed
+              `)
+              .in('task_id', taskIds)
+              .eq('helper_id', userId) // ผู้ใช้ปัจจุบันคือผู้ช่วย
+              .or('creator_confirmed.eq.true,helper_confirmed.eq.true'); 
+
+          if (confirmError) {
+              console.error('Error fetching confirmations:', confirmError);
+          } else {
+              confirmationData = confirmations || [];
+          }
+      }
+
+      const confirmedMissions = validMissions.map(mission => {
+          const confirmation = confirmationData.find(c => c.task_id === mission.tasks.id);
+          
+          // ตรวจสอบว่ามีการยืนยันจากทั้งสองฝ่ายหรือไม่
+          const isFullyConfirmed = confirmation?.creator_confirmed === true && confirmation?.helper_confirmed === true;
+
+          let finalStatus = mission.status;
+          if (isFullyConfirmed) {
+              finalStatus = 'fully_completed'; // สถานะใหม่สำหรับการยืนยัน 2 ฝ่าย
+          }
+
+          return {
+              ...mission,
+              status: finalStatus, // ใช้สถานะที่อัปเดตแล้ว
+          };
+      });
+      // === END: การแก้ไขเพื่อดึงสถานะจาก task_confirmations ===
+
+      console.log('Valid missions (with confirmations):', confirmedMissions);
+      setMissions(confirmedMissions);
       
       const today = moment().format('YYYY-MM-DD');
-      const todayMissions = validMissions.filter(m => 
+      const todayMissions = confirmedMissions.filter(m => // ใช้ confirmedMissions
         moment(m.tasks.deadline).format('YYYY-MM-DD') === today
       );
       console.log('Today missions:', todayMissions);
@@ -561,10 +604,12 @@ await supabase.from('users').update(updates).eq('auth_id', user.id);
                     <p style={styles.missionStatus}>
                       <span style={{ fontWeight: '500' }}>สถานะ:</span>{' '}
                       <span style={{
-                        color: mission.status === 'completed' ? '#10B981' : '#F59E0B'
+                        // ปรับการแสดงผลสถานะตาม 'fully_completed'
+                        color: mission.status === 'fully_completed' ? '#10B981' : (mission.status === 'approved' ? '#0070c0' : '#F59E0B')
                       }}>
-                        {mission.status === 'completed' ? 'เสร็จสิ้น' : 
-                         mission.status === 'approved' ? 'อนุมัติแล้ว' : mission.status}
+                        {mission.status === 'fully_completed' ? 'เสร็จสิ้น (ยืนยันแล้ว)' : 
+                         mission.status === 'approved' ? 'อนุมัติแล้ว' : 
+                         mission.status === 'completed' ? 'เสร็จสิ้น (รอยืนยัน)' : 'กำลังดำเนินการ'}
                       </span>
                     </p>
                   </div>
