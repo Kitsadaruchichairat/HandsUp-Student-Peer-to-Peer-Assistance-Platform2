@@ -293,10 +293,12 @@ export default function MyTasks() {
         }
     };
 
+    // **✅ แก้ไขฟังก์ชัน fetchAcceptedTasks: แยกการดึง confirmations ออกมา**
     const fetchAcceptedTasks = async () => {
         if (!currentUserId) return;
 
         try {
+            // 1. ดึงข้อมูลการสมัครและภารกิจหลัก (คิวรีที่ไม่ซับซ้อน)
             const { data, error } = await supabase
                 .from('task_applications')
                 .select(`
@@ -312,18 +314,55 @@ export default function MyTasks() {
                         category,
                         faculty,
                         reward_points,
-                        deadline
+                        deadline,
+                        creator_id
                     )
                 `)
                 .eq('user_id', currentUserId)
                 .in('status', ['applied', 'approved'])
-                .order('created_at', { ascending: false });
+                .order('applied_at', { ascending: false }); 
 
             if (error) {
                 console.error('Error fetching accepted tasks:', error);
                 return;
             }
-            setAcceptedTasks(data || []);
+            
+            // 2. ดึงข้อมูลการยืนยัน (Confirmations) แยกต่างหาก
+            const taskIds = data.map(app => app.tasks?.id).filter(Boolean);
+
+            let confirmedData = [];
+            if (taskIds.length > 0) {
+                const { data: confirmations, error: confirmError } = await supabase
+                    .from('task_confirmations')
+                    .select('task_id, creator_confirmed, helper_confirmed')
+                    .in('task_id', taskIds);
+                
+                if (confirmError) {
+                    console.error('Error fetching task confirmations:', confirmError);
+                } else {
+                    confirmedData = confirmations;
+                }
+            }
+
+            // 3. รวมข้อมูล Confirmations และคำนวณสถานะที่แท้จริง
+            const acceptedTasksWithStatus = data.map(application => {
+                const confirmation = confirmedData.find(c => c.task_id === application.tasks?.id);
+                
+                let currentStatus = application.status;
+                
+                // ถ้ามีการยืนยันจากทั้งสองฝ่าย ให้ Override สถานะเป็น 'completed'
+                if (confirmation && confirmation.creator_confirmed === true && confirmation.helper_confirmed === true) {
+                    currentStatus = 'completed';
+                }
+
+                return {
+                    ...application,
+                    calculated_status: currentStatus, // เพิ่ม field ใหม่สำหรับสถานะที่คำนวณแล้ว
+                    confirmations: confirmation // เก็บข้อมูลการยืนยันไว้เผื่อต้องใช้
+                };
+            });
+
+            setAcceptedTasks(acceptedTasksWithStatus || []);
         } catch (error) {
             console.error('Unexpected error in fetchAcceptedTasks:', error);
         }
@@ -416,8 +455,17 @@ export default function MyTasks() {
                 console.error('Error deleting notifications:', notifDeleteError);
                 // ไม่ต้อง alert ออกไป แต่ควร log ไว้
             }
+             // 4. ✅ เพิ่ม: ลบรายการที่เกี่ยวข้องในตาราง task_confirmations (ถ้ามี)
+            const { error: confirmDeleteError } = await supabase
+                .from('task_confirmations')
+                .delete()
+                .eq('task_id', selectedPostId);
 
-            // 4. ลบข้อมูลหลักในตาราง tasks
+            if (confirmDeleteError) {
+                console.error('Error deleting task confirmations:', confirmDeleteError);
+            }
+
+            // 5. ลบข้อมูลหลักในตาราง tasks
             const { error: deleteError } = await supabase
                 .from('tasks')
                 .delete()
@@ -559,7 +607,10 @@ export default function MyTasks() {
 
                                         const images = toArray(task.image_urls);
                                         const urgency = (task.urgency || 'ไม่ด่วน').trim();
-                                        const statusInfo = getStatusBadge(application.status);
+                                        
+                                        // **✅ โค้ดที่แก้ไข: ใช้ calculated_status**
+                                        const currentStatus = application.calculated_status || application.status; // ใช้สถานะที่คำนวณแล้ว
+                                        const statusInfo = getStatusBadge(currentStatus); // ใช้สถานะที่คำนวณใหม่
 
                                         return (
                                             <div key={application.id} style={styles.card} className="mytasks-card">
@@ -621,7 +672,8 @@ export default function MyTasks() {
                                                     >
                                                         ดูรายละเอียด
                                                     </button>
-                                                    {application.status === 'applied' && (
+                                                    {/* แสดงปุ่มยกเลิกเฉพาะเมื่อสถานะคือ 'applied' (รอการอนุมัติ) */}
+                                                    {currentStatus === 'applied' && (
                                                         <button
                                                             style={styles.cancelBtn}
                                                             className="mytasks-card-button"
