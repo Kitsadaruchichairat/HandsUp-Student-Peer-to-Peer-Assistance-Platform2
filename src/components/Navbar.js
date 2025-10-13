@@ -254,7 +254,7 @@ export default function Navbar({ onLogout }) {
 
       {/* Desktop Right Section */}
       <div style={styles.right} className="navbar-right">
-        <input type="text" placeholder="ค้นหา..." style={styles.search} className="navbar-search" />
+        
 
         {/* ส่วนที่แก้ใหม่: กระดิ่งพร้อม Dropdown */}
         <div style={styles.notificationWrapper} ref={dropdownRef}>

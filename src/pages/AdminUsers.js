@@ -12,13 +12,13 @@ export default function AdminManagement() { // ✅ เปลี่ยนชื�
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const navigate = useNavigate();
-const sb = supabase.auth ? supabase : supabase.default;
+    const sb = supabase.auth ? supabase : supabase.default;
     // ------------------------------------
     // --- ภารกิจ: ดึงและจัดการผู้ใช้ ---
     // ------------------------------------
     const fetchUsers = async () => {
         // ✅ เปลี่ยนไปใช้ sb
-        const { data, error } = await sb.from('users') 
+        const { data, error } = await sb.from('users')
             .select('id, username, email, faculty, points, account_status');
 
         if (error) {
@@ -27,24 +27,40 @@ const sb = supabase.auth ? supabase : supabase.default;
         return data;
     };
 
-     const handleBan = async (userId) => {
+    const handleBan = async (userId) => {
         const userToUpdate = users.find(u => u.id === userId);
         if (!userToUpdate) return;
-        
-        // ... (Logic คำนวณ newStatus เหมือนเดิม)
+
         const isCurrentlyBanned = userToUpdate.account_status === 'banned';
         const newStatus = isCurrentlyBanned ? 'active' : 'banned';
         const action = isCurrentlyBanned ? 'ปลดแบน' : 'แบน';
 
         try {
-            // ✅ เปลี่ยนไปใช้ sb
-            const { error } = await sb.from('users') 
+            // 1. อัปเดตในฐานข้อมูล
+            const { error } = await sb.from('users')
                 .update({ account_status: newStatus })
                 .eq('id', userId);
-            
-            // ... (Logic การอัปเดต UI และ Alert เหมือนเดิม)
+
+            if (error) {
+                console.error(`Error ${action} user:`, error);
+                alert(`การ${action}ไม่สำเร็จ: ${error.message}`);
+                return;
+            }
+
+            // 2. ✅ แก้ไข: อัปเดต Local State ทันที (Optimistic Update)
+            setUsers(prevUsers =>
+                prevUsers.map(user =>
+                    user.id === userId
+                        ? { ...user, account_status: newStatus }
+                        : user
+                )
+            );
+
+            alert(`ผู้ใช้ ${userToUpdate.username} ถูก${action}เรียบร้อยแล้ว`);
+
         } catch (err) {
-            // ... (Error handling เหมือนเดิม)
+            console.error('Unexpected error during ban/unban:', err);
+            alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
         }
     };
 
@@ -53,10 +69,10 @@ const sb = supabase.auth ? supabase : supabase.default;
     // ------------------------------------
 
     // ✅ ฟังก์ชันดึงรายงานภารกิจ
-   const fetchTaskReports = async () => {
-    // ...
-    const { data, error } = await sb.from('reports') 
-        .select(`
+    const fetchTaskReports = async () => {
+        // ...
+        const { data, error } = await sb.from('reports')
+            .select(`
             id,
             reported_task_id,
             reason,
@@ -65,52 +81,52 @@ const sb = supabase.auth ? supabase : supabase.default;
             tasks:reported_task_id(title, image_urls),
             users:reporter_id(username) 
         `)
-        .eq('status', 'pending') 
-        .order('created_at', { ascending: false });
+            .eq('status', 'pending')
+            .order('created_at', { ascending: false });
 
-    if (error) {
-        console.error("Error fetching task reports:", error);
-        setTaskReports([]);
-    } else {
-        setTaskReports(data.filter(r => r.tasks) || []);
-    }
-};
+        if (error) {
+            console.error("Error fetching task reports:", error);
+            setTaskReports([]);
+        } else {
+            setTaskReports(data.filter(r => r.tasks) || []);
+        }
+    };
 
     // ✅ ฟังก์ชันลบภารกิจ (และรายงานที่เกี่ยวข้อง)
- const handleDeleteTask = async (taskId, reportId, taskTitle) => { // ✅ เพิ่ม taskTitle
-    // 3. แก้ไขข้อความยืนยันให้แสดงชื่อภารกิจ
-    if (!window.confirm(`คุณแน่ใจหรือไม่ที่จะลบภารกิจ: "${taskTitle}"  นี้? การดำเนินการนี้จะลบภารกิจนี้ถาวร`)) {
-        return;
-    }
+    const handleDeleteTask = async (taskId, reportId, taskTitle) => { // ✅ เพิ่ม taskTitle
+        // 3. แก้ไขข้อความยืนยันให้แสดงชื่อภารกิจ
+        if (!window.confirm(`คุณแน่ใจหรือไม่ที่จะลบภารกิจ: "${taskTitle}"  นี้? การดำเนินการนี้จะลบภารกิจนี้ถาวร`)) {
+            return;
+        }
 
-    // 💡 Optimistic Update: ลบออกจาก State ทันทีเพื่อให้ UI ตอบสนอง
-    setTaskReports(prevReports => prevReports.filter(r => r.id !== reportId)); 
-    
-    try {
+        // 💡 Optimistic Update: ลบออกจาก State ทันทีเพื่อให้ UI ตอบสนอง
+        setTaskReports(prevReports => prevReports.filter(r => r.id !== reportId));
+
+        try {
             // ✅ เปลี่ยนไปใช้ sb
             const { error: appError } = await sb.from('task_applications').delete().eq('task_id', taskId);
             // ✅ เปลี่ยนไปใช้ sb
             const { error: reportError } = await sb.from('reports').delete().eq('reported_task_id', taskId);
-            
+
             // ✅ เปลี่ยนไปใช้ sb
             const { error: deleteError } = await sb.from('tasks')
                 .delete()
                 .eq('id', taskId);
 
-        if (deleteError) {
-            throw new Error(deleteError.message);
+            if (deleteError) {
+                throw new Error(deleteError.message);
+            }
+
+            // 4. รีเฟรชข้อมูลรายงาน (ถ้าการลบใน DB สำเร็จ)
+            alert(`ภารกิจ "${taskTitle}" ถูกลบเรียบร้อยแล้ว`); // ✅ เปลี่ยนข้อความ Alert
+            await fetchTaskReports();
+
+        } catch (err) {
+            console.error('Error deleting task:', err);
+            alert(`เกิดข้อผิดพลาดในการลบภารกิจ: ${err.message}. โปรดตรวจสอบ RLS Policy ใน Supabase.`);
+            await fetchTaskReports();
         }
-
-        // 4. รีเฟรชข้อมูลรายงาน (ถ้าการลบใน DB สำเร็จ)
-        alert(`ภารกิจ "${taskTitle}" ถูกลบเรียบร้อยแล้ว`); // ✅ เปลี่ยนข้อความ Alert
-        await fetchTaskReports(); 
-
-    } catch (err) {
-        console.error('Error deleting task:', err);
-        alert(`เกิดข้อผิดพลาดในการลบภารกิจ: ${err.message}. โปรดตรวจสอบ RLS Policy ใน Supabase.`);
-        await fetchTaskReports(); 
-    }
-};
+    };
 
 
     // ------------------------------------
@@ -212,52 +228,52 @@ const sb = supabase.auth ? supabase : supabase.default;
     );
 
     const TaskManagementUI = (
-    <div style={styles.mainContent}>
-        <h1 style={styles.title}>Task Reports Management</h1>
-        <p style={styles.subtitle}>จัดการภารกิจที่ถูกรายงานทั้งหมด</p>
-        {loading ? (
-            <p style={styles.loading}>กำลังโหลดรายงานภารกิจ...</p>
-        ) : taskReports.length === 0 ? (
-            <p style={styles.emptyState}>ไม่มีภารกิจที่ถูกรายงานในขณะนี้</p>
-        ) : (
-            <div style={styles.grid}>
-                {taskReports.map(report => (
-                    <div key={report.id} style={styles.taskCard}>
-                        <div style={styles.taskCardHeader}>
-                            <h3 style={styles.taskTitle}>{report.tasks?.title || 'ภารกิจที่ถูกลบไปแล้ว'}</h3>
-                            {/* ✅ ส่วนที่เพิ่ม: แสดงชื่อผู้รายงาน */}
-                            <p style={styles.reportReporter}>
-                                🧑‍💻 ผู้รายงาน: 
-                                <span style={{ fontWeight: '600', color: '#10b981' }}>
-                                    {report.users?.username || 'ไม่ระบุชื่อ'}
-                                </span>
-                            </p> 
-                            <p style={styles.reportReason}>เหตุผล: {report.reason}</p>
+        <div style={styles.mainContent}>
+            <h1 style={styles.title}>Task Reports Management</h1>
+            <p style={styles.subtitle}>จัดการภารกิจที่ถูกรายงานทั้งหมด</p>
+            {loading ? (
+                <p style={styles.loading}>กำลังโหลดรายงานภารกิจ...</p>
+            ) : taskReports.length === 0 ? (
+                <p style={styles.emptyState}>ไม่มีภารกิจที่ถูกรายงานในขณะนี้</p>
+            ) : (
+                <div style={styles.grid}>
+                    {taskReports.map(report => (
+                        <div key={report.id} style={styles.taskCard}>
+                            <div style={styles.taskCardHeader}>
+                                <h3 style={styles.taskTitle}>{report.tasks?.title || 'ภารกิจที่ถูกลบไปแล้ว'}</h3>
+                                {/* ✅ ส่วนที่เพิ่ม: แสดงชื่อผู้รายงาน */}
+                                <p style={styles.reportReporter}>
+                                    🧑‍💻 ผู้รายงาน:
+                                    <span style={{ fontWeight: '600', color: '#10b981' }}>
+                                        {report.users?.username || 'ไม่ระบุชื่อ'}
+                                    </span>
+                                </p>
+                                <p style={styles.reportReason}>เหตุผล: {report.reason}</p>
+                            </div>
+                            <div style={styles.taskCardContent}>
+                                {report.tasks?.image_urls?.[0] && (
+                                    <img
+                                        src={report.tasks.image_urls[0]}
+                                        alt="Task Image"
+                                        style={styles.taskImage}
+                                    />
+                                )}
+                                <p style={styles.reportMeta}>
+                                    รายงานเมื่อ: {new Date(report.created_at).toLocaleDateString()}
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => handleDeleteTask(report.reported_task_id, report.id, report.tasks?.title || 'ไม่พบชื่อ')}
+                                style={styles.deleteTaskButton}
+                            >
+                                <FaTrashAlt style={{ marginRight: '8px' }} /> ลบภารกิจ
+                            </button>
                         </div>
-                        <div style={styles.taskCardContent}>
-                            {report.tasks?.image_urls?.[0] && (
-                                <img
-                                    src={report.tasks.image_urls[0]}
-                                    alt="Task Image"
-                                    style={styles.taskImage}
-                                />
-                            )}
-                            <p style={styles.reportMeta}>
-                                รายงานเมื่อ: {new Date(report.created_at).toLocaleDateString()}
-                            </p>
-                        </div>
-                        <button
-                            onClick={() => handleDeleteTask(report.reported_task_id, report.id, report.tasks?.title || 'ไม่พบชื่อ')}
-                            style={styles.deleteTaskButton}
-                        >
-                            <FaTrashAlt style={{ marginRight: '8px' }} /> ลบภารกิจ
-                        </button>
-                    </div>
-                ))}
-            </div>
-        )}
-    </div>
-);
+                    ))}
+                </div>
+            )}
+        </div>
+    );
 
 
     // ------------------------------------
@@ -303,7 +319,7 @@ const styles = {
         marginBottom: '2rem',
         textAlign: 'center',
     },
-     reportReporter: {
+    reportReporter: {
         fontSize: '0.9rem',
         color: '#4b5563',
         margin: '5px 0',

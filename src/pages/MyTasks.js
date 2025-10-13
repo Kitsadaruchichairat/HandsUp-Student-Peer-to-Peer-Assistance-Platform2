@@ -7,7 +7,7 @@ import { createExpiredTaskNotification } from './expiredTaskNotifications';
 import './MyTasks.css';
 
 // กำหนดสีส้มใหม่
-const PRIMARY_ORANGE = '#E06C31'; 
+const PRIMARY_ORANGE = '#E06C31';
 
 export default function MyTasks() {
     const [cancelStatus, setCancelStatus] = useState(null);
@@ -320,13 +320,13 @@ export default function MyTasks() {
                 `)
                 .eq('user_id', currentUserId)
                 .in('status', ['applied', 'approved'])
-                .order('applied_at', { ascending: false }); 
+                .order('applied_at', { ascending: false });
 
             if (error) {
                 console.error('Error fetching accepted tasks:', error);
                 return;
             }
-            
+
             // 2. ดึงข้อมูลการยืนยัน (Confirmations) แยกต่างหาก
             const taskIds = data.map(app => app.tasks?.id).filter(Boolean);
 
@@ -336,7 +336,7 @@ export default function MyTasks() {
                     .from('task_confirmations')
                     .select('task_id, creator_confirmed, helper_confirmed')
                     .in('task_id', taskIds);
-                
+
                 if (confirmError) {
                     console.error('Error fetching task confirmations:', confirmError);
                 } else {
@@ -347,9 +347,9 @@ export default function MyTasks() {
             // 3. รวมข้อมูล Confirmations และคำนวณสถานะที่แท้จริง
             const acceptedTasksWithStatus = data.map(application => {
                 const confirmation = confirmedData.find(c => c.task_id === application.tasks?.id);
-                
+
                 let currentStatus = application.status;
-                
+
                 // ถ้ามีการยืนยันจากทั้งสองฝ่าย ให้ Override สถานะเป็น 'completed'
                 if (confirmation && confirmation.creator_confirmed === true && confirmation.helper_confirmed === true) {
                     currentStatus = 'completed';
@@ -417,76 +417,51 @@ export default function MyTasks() {
         setShowDeleteModal(true);
     };
 
-    const confirmDeletePost = async () => {
-        try {
-            setLoading(true);
+    // MyTasks.js
 
-            // 1. ตรวจสอบสิทธิ์ (เหมือนเดิม)
-            const { data: taskData, error: taskError } = await supabase
-                .from('tasks')
-                .select('creator_id')
-                .eq('id', selectedPostId)
-                .single();
+const confirmDeletePost = async () => {
+    try {
+        setLoading(true);
 
-            if (taskError || !taskData || taskData.creator_id !== currentUserId) {
-                alert('คุณไม่มีสิทธิ์ลบโพสต์นี้หรือไม่พบโพสต์');
-                setLoading(false);
-                return;
-            }
+        // 1. ตรวจสอบสิทธิ์ (เหมือนเดิม)
+        const { data: taskData, error: taskError } = await supabase
+            .from('tasks')
+            .select('creator_id')
+            .eq('id', selectedPostId)
+            .single();
 
-            // 2. ✅ เพิ่ม: ลบรายการที่เกี่ยวข้องในตาราง task_applications
-            const { error: appDeleteError } = await supabase
-                .from('task_applications')
-                .delete()
-                .eq('task_id', selectedPostId);
-
-            if (appDeleteError) {
-                console.error('Error deleting task applications:', appDeleteError);
-                // ไม่ต้อง alert ออกไป แต่ควร log ไว้
-            }
-
-            // 3. ✅ เพิ่ม: ลบรายการที่เกี่ยวข้องในตาราง notifications
-            const { error: notifDeleteError } = await supabase
-                .from('notifications')
-                .delete()
-                .eq('task_id', selectedPostId);
-
-            if (notifDeleteError) {
-                console.error('Error deleting notifications:', notifDeleteError);
-                // ไม่ต้อง alert ออกไป แต่ควร log ไว้
-            }
-             // 4. ✅ เพิ่ม: ลบรายการที่เกี่ยวข้องในตาราง task_confirmations (ถ้ามี)
-            const { error: confirmDeleteError } = await supabase
-                .from('task_confirmations')
-                .delete()
-                .eq('task_id', selectedPostId);
-
-            if (confirmDeleteError) {
-                console.error('Error deleting task confirmations:', confirmDeleteError);
-            }
-
-            // 5. ลบข้อมูลหลักในตาราง tasks
-            const { error: deleteError } = await supabase
-                .from('tasks')
-                .delete()
-                .eq('id', selectedPostId);
-
-            if (deleteError) {
-                console.error('Error deleting post from Supabase:', deleteError);
-                alert('เกิดข้อผิดพลาดในการลบโพสต์');
-            } else {
-                // อัปเดต state เพื่อให้โพสต์หายไปทันที
-                setCreatedTasks(prevTasks => prevTasks.filter(task => task.id !== selectedPostId));
-                alert('โพสต์ถูกลบสำเร็จ');
-            }
-        } catch (err) {
-            console.error('Unexpected error during delete:', err);
-            alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
-        } finally {
+        if (taskError || !taskData || taskData.creator_id !== currentUserId) {
+            alert('คุณไม่มีสิทธิ์ลบโพสต์นี้หรือไม่พบโพสต์');
             setLoading(false);
-            setShowDeleteModal(false);
+            return;
         }
-    };
+
+        // ❗❗❗ ลบโค้ดการลบตารางลูกทั้งหมดออกไป 
+        // (task_applications, notifications, task_confirmations, messages, reports, user_reports) 
+        // เนื่องจาก ON DELETE CASCADE จัดการแทนแล้ว
+
+        // 2. ลบข้อมูลหลักในตาราง tasks
+        const { error: deleteError } = await supabase
+            .from('tasks')
+            .delete()
+            .eq('id', selectedPostId);
+
+        if (deleteError) {
+            console.error('Error deleting post from Supabase:', deleteError);
+            alert('เกิดข้อผิดพลาดในการลบโพสต์');
+        } else {
+            // อัปเดต state เพื่อให้โพสต์หายไปทันที
+            setCreatedTasks(prevTasks => prevTasks.filter(task => task.id !== selectedPostId));
+            alert('โพสต์ถูกลบสำเร็จ');
+        }
+    } catch (err) {
+        console.error('Unexpected error during delete:', err);
+        alert('เกิดข้อผิดพลาดที่ไม่คาดคิด');
+    } finally {
+        setLoading(false);
+        setShowDeleteModal(false);
+    }
+};
 
     const formatDate = (dateString) => {
         if (!dateString) return '-';
@@ -550,7 +525,7 @@ export default function MyTasks() {
             <div style={styles.page}>
                 <div style={styles.container} className="mytasks-container">
                     {/* ✅ แก้ไขสีตรงนี้เป็น PRIMARY_ORANGE */}
-                    <h1 style={{...styles.title, color: PRIMARY_ORANGE}} className="mytasks-title">ภารกิจของฉัน</h1>
+                    <h1 style={{ ...styles.title, color: PRIMARY_ORANGE }} className="mytasks-title">ภารกิจของฉัน</h1>
 
                     {/* แท็บเลือก */}
                     <div style={styles.tabContainer} className="mytasks-tabs">
@@ -592,7 +567,7 @@ export default function MyTasks() {
                                     <p style={styles.emptyText} className="mytasks-empty-title">คุณยังไม่ได้รับภารกิจใดๆ</p>
                                     <button
                                         // ✅ แก้ไขสีตรงนี้เป็น PRIMARY_ORANGE
-                                        style={{...styles.emptyButton, background: PRIMARY_ORANGE}}
+                                        style={{ ...styles.emptyButton, background: PRIMARY_ORANGE }}
                                         className="mytasks-empty-button"
                                         onClick={() => navigate('/home')}
                                     >
@@ -607,7 +582,7 @@ export default function MyTasks() {
 
                                         const images = toArray(task.image_urls);
                                         const urgency = (task.urgency || 'ไม่ด่วน').trim();
-                                        
+
                                         // **✅ โค้ดที่แก้ไข: ใช้ calculated_status**
                                         const currentStatus = application.calculated_status || application.status; // ใช้สถานะที่คำนวณแล้ว
                                         const statusInfo = getStatusBadge(currentStatus); // ใช้สถานะที่คำนวณใหม่
@@ -700,7 +675,7 @@ export default function MyTasks() {
                                     <p style={styles.emptyText}>คุณยังไม่ได้สร้างภารกิจใดๆ</p>
                                     <button
                                         // ✅ แก้ไขสีตรงนี้เป็น PRIMARY_ORANGE
-                                        style={{...styles.emptyButton, background: PRIMARY_ORANGE}}
+                                        style={{ ...styles.emptyButton, background: PRIMARY_ORANGE }}
                                         onClick={() => navigate('/post-task')}
                                     >
                                         สร้างภารกิจ
@@ -778,7 +753,7 @@ export default function MyTasks() {
                                                     </button>
                                                     <button
                                                         // ✅ แก้ไขสีตรงนี้เป็น PRIMARY_ORANGE
-                                                        style={{...styles.editBtn, background: PRIMARY_ORANGE}}
+                                                        style={{ ...styles.editBtn, background: PRIMARY_ORANGE }}
                                                         onClick={() => navigate(`/editpost/${task.id}`)}
                                                     >
                                                         แก้ไข
@@ -950,7 +925,7 @@ const styles = {
         fontSize: '28px',
         marginBottom: '24px',
         // ✅ เปลี่ยนจาก #FF6600 เป็น #E06C31 
-        color: PRIMARY_ORANGE, 
+        color: PRIMARY_ORANGE,
         fontWeight: '700'
     },
     tabContainer: {
@@ -990,13 +965,13 @@ const styles = {
         gap: '10px',
         position: 'relative'
     },
-    deleteIconContainer: { 
+    deleteIconContainer: {
         position: 'absolute',
         top: '12px',
         right: '12px',
         zIndex: 10
     },
-    deleteIconButton: { 
+    deleteIconButton: {
         backgroundColor: 'transparent',
         border: 'none',
         fontSize: '20px',
